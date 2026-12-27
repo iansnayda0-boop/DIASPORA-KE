@@ -1,0 +1,148 @@
+/* Diaspora KE design tokens and base styles. */
+:root {
+  --brand-forest: #123b2a;
+  --brand-forest-deep: #0b2a1d;
+  --brand-emerald: #10884f;
+  --brand-emerald-hover: #0c6f40;
+  --brand-gold: #c9a24a;
+  --surface-page: #faf9f5;
+  --surface-card: #ffffff;
+  --surface-muted: #f1f0ea;
+  --border-soft: #dcdad1;
+  --text-charcoal: #23282b;
+  --text-muted: #5b6467;
+  --text-inverse: #f7f6f1;
+  --danger: #a12626;
+  --danger-bg: #fbeeee;
+  --success: #0f7a46;
+  --success-bg: #ecf6f0;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 2px rgba(18, 59, 42, 0.06), 0 8px 24px rgba(18, 59, 42, 0.07);
+  --font-sans: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+  --max-width: 1120px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--surface-page);
+  color: var(--text-charcoal);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 0.5em;
+  line-height: 1.2;
+  color: var(--brand-forest);
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+h2 {
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+}
+h3 {
+  font-size: 1.1rem;
+}
+p {
+  margin: 0 0 1em;
+}
+
+a {
+  color: var(--brand-emerald);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand-gold);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.container {
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--brand-forest);
+  color: var(--text-inverse);
+  padding: 0.6rem 1rem;
+  z-index: 100;
+}
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--brand-emerald);
+  color: #ffffff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--brand-emerald-hover);
+  text-decoration: none;
+}
+.btn-secondary {
+  background: transparent;
+  border-color: var(--brand-forest);
+  color: var(--brand-forest);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-muted);
+  text-decoration: none;
+}
+
+/* Cards */
+.card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 1.5rem;
+}

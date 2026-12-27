@@ -1,0 +1,156 @@
+/* Authentication pages: a brand panel next to a focused form card. */
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.auth-aside {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(201, 162, 74, 0.18), transparent 45%),
+    linear-gradient(160deg, var(--brand-forest) 0%, var(--brand-forest-deep) 70%);
+  color: var(--text-inverse);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2.5rem;
+  gap: 2rem;
+}
+
+.auth-aside .brand {
+  color: var(--text-inverse);
+}
+
+.auth-aside h2 {
+  color: var(--text-inverse);
+  font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+  margin-bottom: 0.6rem;
+}
+
+.auth-aside p {
+  color: rgba(247, 246, 241, 0.78);
+  max-width: 32ch;
+  margin: 0;
+}
+
+.auth-aside-list {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.92rem;
+  color: rgba(247, 246, 241, 0.85);
+}
+
+.auth-aside-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+.auth-aside-footer {
+  font-size: 0.8rem;
+  color: rgba(247, 246, 241, 0.6);
+}
+
+.auth-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.25rem;
+  background: var(--surface-page);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 460px;
+}
+
+.auth-card-wide {
+  max-width: 560px;
+}
+
+.auth-header {
+  margin-bottom: 1.5rem;
+}
+
+.auth-header h1 {
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  margin-bottom: 0.35rem;
+}
+
+.auth-header p {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.auth-switch {
+  margin-top: 1.4rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.auth-switch a {
+  font-weight: 600;
+}
+
+.auth-page-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  margin-top: 0.25rem;
+}
+
+.auth-status {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.auth-status-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.auth-status-icon.is-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.auth-email {
+  font-weight: 600;
+  color: var(--brand-forest);
+  word-break: break-all;
+}
+
+@media (max-width: 900px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-aside {
+    padding: 1.75rem 1.25rem;
+  }
+
+  .auth-aside-list,
+  .auth-aside-footer {
+    display: none;
+  }
+
+  .auth-aside p {
+    max-width: none;
+  }
+
+  .auth-main {
+    padding: 1.75rem 1.25rem 2.5rem;
+  }
+}
