@@ -7,26 +7,38 @@ import {
   adminProfileUpdateSchema,
   adminUserParamsSchema,
   assignRoleSchema,
+  communityCategorySlugParamsSchema,
+  communitySubcategoryIdParamsSchema,
   paginationQuerySchema,
+  reorderCommunityCategoriesSchema,
   roleParamsSchema,
+  saveCommunityCategorySchema,
+  saveCommunitySubcategorySchema,
   savePermissionSchema,
   saveRoleSchema,
   setRolePermissionsSchema,
+  updateCommunityCategorySchema,
   updateRoleSchema,
   userDirectoryQuerySchema,
 } from './admin.validation.js';
 import {
   assignRole,
+  createCommunityCategory,
+  createCommunitySubcategory,
   createRole,
   deleteRole,
   getOverview,
   getRoleHistory,
+  listCommunityCategories,
   listAudit,
+  reorderCommunityCategories,
   listRestrictions,
   listRoles,
   listUsers,
   savePermission,
   setAccountStatus,
+  updateCommunityCategory,
+  updateCommunitySubcategory,
   updateProfile,
   setRolePermissions,
   updateRole,
@@ -100,4 +112,43 @@ adminRouter.get(
   authorizePermission('audit.view'),
   validateQuery(paginationQuerySchema),
   listAudit,
+);
+
+adminRouter.get(
+  '/community-categories',
+  authorizePermission('communities.categories'),
+  listCommunityCategories,
+);
+adminRouter.post(
+  '/community-categories',
+  authorizePermission('communities.categories'),
+  validateBody(saveCommunityCategorySchema),
+  createCommunityCategory,
+);
+adminRouter.patch(
+  '/community-categories/:slug',
+  authorizePermission('communities.categories'),
+  validateParams(communityCategorySlugParamsSchema),
+  validateBody(updateCommunityCategorySchema),
+  updateCommunityCategory,
+);
+adminRouter.post(
+  '/community-categories/:slug/subcategories',
+  authorizePermission('communities.categories'),
+  validateParams(communityCategorySlugParamsSchema),
+  validateBody(saveCommunitySubcategorySchema),
+  createCommunitySubcategory,
+);
+adminRouter.patch(
+  '/community-subcategories/:id',
+  authorizePermission('communities.categories'),
+  validateParams(communitySubcategoryIdParamsSchema),
+  validateBody(saveCommunitySubcategorySchema),
+  updateCommunitySubcategory,
+);
+adminRouter.post(
+  '/community-categories/reorder',
+  authorizePermission('communities.categories'),
+  validateBody(reorderCommunityCategoriesSchema),
+  reorderCommunityCategories,
 );

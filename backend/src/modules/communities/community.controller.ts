@@ -47,6 +47,12 @@ export const getCategories = asyncHandler(async (request: Request, response: Res
   response.json(success(categories, 'Community categories'));
 });
 
+export const getAudiences = asyncHandler(async (request: Request, response: Response) => {
+  const audiences = await communityService.listAudiences(currentUser(request));
+  response.json(success(audiences, 'Community audiences'));
+});
+
+
 export const getCountries = asyncHandler(async (request: Request, response: Response) => {
   const countries = await communityService.listCountries(currentUser(request));
   response.json(success(countries, 'Community countries'));
@@ -69,6 +75,11 @@ export const createCommunity = asyncHandler(async (request: Request, response: R
 export const getCommunity = asyncHandler(async (request: Request, response: Response) => {
   const community = await communityService.getCommunity(currentUser(request), idOf(request));
   response.json(success(community, 'Community details'));
+});
+
+export const getRelatedCommunities = asyncHandler(async (request: Request, response: Response) => {
+  const communities = await communityService.getRelated(currentUser(request), idOf(request));
+  response.json(success(communities, 'Related communities'));
 });
 
 export const updateCommunity = asyncHandler(async (request: Request, response: Response) => {
@@ -183,6 +194,32 @@ export const removeImage = asyncHandler(async (request: Request, response: Respo
     kind,
   );
   response.json(success(community, 'Community image removed'));
+});
+
+export const getRecommendedCommunities = asyncHandler(async (_request: Request, response: Response) => {
+  const communities = await communityService.getRecommended(currentUser(_request));
+  response.json(success(communities, 'Recommended communities'));
+});
+
+export const inviteCommunityMember = asyncHandler(async (request: Request, response: Response) => {
+  const body = request.body as { username: string };
+  const result = await communityService.inviteMember(currentUser(request), idOf(request), body.username);
+  response.status(201).json(success(result, 'Invitation sent'));
+});
+
+export const listCommunityInvitations = asyncHandler(async (request: Request, response: Response) => {
+  const result = await communityService.listInvitations(currentUser(request), idOf(request));
+  response.json(success(result, 'Community invitations'));
+});
+
+export const acceptCommunityInvitation = asyncHandler(async (request: Request, response: Response) => {
+  const community = await communityService.acceptInvitation(currentUser(request), idOf(request));
+  response.json(success(community, 'Invitation accepted'));
+});
+
+export const declineCommunityInvitation = asyncHandler(async (request: Request, response: Response) => {
+  await communityService.declineInvitation(currentUser(request), idOf(request));
+  response.json(success(null, 'Invitation declined'));
 });
 
 export const listCommunityEvents = asyncHandler(async (request: Request, response: Response) => {

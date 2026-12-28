@@ -9,6 +9,7 @@ import {
   communityMemberParamsSchema,
   communityQuerySchema,
   createCommunitySchema,
+  inviteCommunityMemberSchema,
   memberRoleSchema,
   membersQuerySchema,
   reviewMembershipSchema,
@@ -17,14 +18,21 @@ import {
 } from './community.validation.js';
 import { eventQuerySchema } from '../events/event.validation.js';
 import {
+  acceptCommunityInvitation,
   cancelRequest,
   createCommunity,
+  declineCommunityInvitation,
+  getAudiences,
   getCategories,
   getCities,
   getCommunity,
   getCountries,
+  getRelatedCommunities,
+  getRecommendedCommunities,
   getMembers,
   getMyCommunities,
+  inviteCommunityMember,
+  listCommunityInvitations,
   getRequests,
   joinCommunity,
   leaveCommunity,
@@ -49,7 +57,9 @@ communityRouter.use(authenticate());
 
 // Static paths first, so "me" and "categories" are never read as an id.
 communityRouter.get('/me', getMyCommunities);
+communityRouter.get('/recommended', getRecommendedCommunities);
 communityRouter.get('/categories', getCategories);
+communityRouter.get('/audiences', getAudiences);
 communityRouter.get('/countries', getCountries);
 communityRouter.get('/cities', validateQuery(communityCitiesQuerySchema), getCities);
 
@@ -66,6 +76,40 @@ communityRouter.get(
   validateParams(communityIdSchema),
   validateQuery(eventQuerySchema),
   listCommunityEvents,
+);
+
+communityRouter.get(
+  '/:id/related',
+  validateParams(communityIdSchema),
+  getRelatedCommunities,
+);
+
+communityRouter.post(
+  '/:id/invitations',
+  requireVerifiedEmail(),
+  validateParams(communityIdSchema),
+  validateBody(inviteCommunityMemberSchema),
+  inviteCommunityMember,
+);
+
+communityRouter.get(
+  '/:id/invitations',
+  validateParams(communityIdSchema),
+  listCommunityInvitations,
+);
+
+communityRouter.post(
+  '/:id/invitations/accept',
+  requireVerifiedEmail(),
+  validateParams(communityIdSchema),
+  acceptCommunityInvitation,
+);
+
+communityRouter.post(
+  '/:id/invitations/decline',
+  requireVerifiedEmail(),
+  validateParams(communityIdSchema),
+  declineCommunityInvitation,
 );
 
 communityRouter.get('/:id', validateParams(communityIdSchema), getCommunity);

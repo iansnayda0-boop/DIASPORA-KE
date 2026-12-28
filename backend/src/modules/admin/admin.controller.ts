@@ -7,6 +7,10 @@ import type {
   AccountStatusInput,
   AdminProfileUpdateInput,
   AssignRoleInput,
+  ReorderCommunityCategoriesInput,
+  SaveCommunityCategoryInput,
+  SaveCommunitySubcategoryInput,
+  UpdateCommunityCategoryInput,
   SavePermissionInput,
   SaveRoleInput,
   SetRolePermissionsInput,
@@ -121,4 +125,49 @@ export const getOverview = asyncHandler(async (request: Request, response: Respo
 export const listRestrictions = asyncHandler(async (request: Request, response: Response) => {
   const restrictions = await adminService.listRestrictions(currentUser(request));
   response.json(success(restrictions, 'Active account restrictions'));
+});
+
+export const listCommunityCategories = asyncHandler(async (request: Request, response: Response) => {
+  const result = await adminService.listCommunityCategories(currentUser(request));
+  response.json(success(result, 'Community categories'));
+});
+
+export const createCommunityCategory = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as SaveCommunityCategoryInput;
+  const result = await adminService.saveCommunityCategory(currentUser(request), input, true);
+  response.status(201).json(success(result, 'Community category created'));
+});
+
+export const updateCommunityCategory = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as UpdateCommunityCategoryInput;
+  const slug = param(request, 'slug');
+  const result = await adminService.updateCommunityCategory(currentUser(request), {
+    slug,
+    name: input.name,
+    description: input.description ?? '',
+    icon: input.icon,
+    sortOrder: input.sortOrder,
+    isActive: input.isActive,
+  });
+  response.json(success(result, 'Community category updated'));
+});
+
+export const createCommunitySubcategory = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as SaveCommunitySubcategoryInput;
+  const categorySlug = param(request, 'slug');
+  const result = await adminService.saveCommunitySubcategory(currentUser(request), input, true, categorySlug);
+  response.status(201).json(success(result, 'Community subcategory created'));
+});
+
+export const updateCommunitySubcategory = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as SaveCommunitySubcategoryInput;
+  const id = param(request, 'id');
+  const result = await adminService.updateCommunitySubcategory(currentUser(request), input, id);
+  response.json(success(result, 'Community subcategory updated'));
+});
+
+export const reorderCommunityCategories = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as ReorderCommunityCategoriesInput;
+  await adminService.reorderCommunityCategories(currentUser(request), input.slugs);
+  response.json(success(null, 'Community categories reordered'));
 });

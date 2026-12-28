@@ -43,6 +43,27 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
   INVALID_DECISION: () => AppError.badRequest('INVALID_DECISION', 'Choose approve or reject'),
   SLUG_TAKEN: () =>
     AppError.conflict('SLUG_TAKEN', 'A community with a similar name already exists'),
+  INVITE_ONLY: () =>
+    AppError.conflict('INVITE_ONLY', 'This community is invite only'),
+  INVALID_CATEGORY: () =>
+    AppError.badRequest('INVALID_CATEGORY', 'Choose a valid category'),
+  INVALID_SUBCATEGORY: () =>
+    AppError.badRequest('INVALID_SUBCATEGORY', 'Choose a valid subcategory'),
+  INVALID_AUDIENCE: () =>
+    AppError.badRequest('INVALID_AUDIENCE', 'Choose a valid audience'),
+  INVALID_TAG: () =>
+    AppError.badRequest('INVALID_TAG', 'Choose a valid tag'),
+  INVALID_LOCATION: () =>
+    AppError.badRequest('INVALID_LOCATION', 'Choose a valid location'),
+  INVALID_USERNAME: () =>
+    AppError.badRequest('INVALID_USERNAME', 'That username is not valid'),
+  INVITATION_NOT_FOUND: () => AppError.notFound('That invitation was not found'),
+  CATEGORY_NOT_FOUND: () => AppError.notFound('That category was not found'),
+  CATEGORY_EXISTS: () =>
+    AppError.conflict('CATEGORY_EXISTS', 'A category with this slug already exists'),
+  SUBCATEGORY_NOT_FOUND: () => AppError.notFound('That subcategory was not found'),
+  SUBCATEGORY_EXISTS: () =>
+    AppError.conflict('SUBCATEGORY_EXISTS', 'A subcategory with this slug already exists'),
 
   // -------------------------------------------------------------- Phase 5, events
   EVENT_NOT_FOUND: () => AppError.notFound('That event was not found'),

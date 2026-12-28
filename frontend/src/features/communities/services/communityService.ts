@@ -46,10 +46,45 @@ export function getCommunity(id: string, signal?: AbortSignal): Promise<Communit
   return apiRequest<CommunityDetails>(`/communities/${id}`, { auth: true, signal });
 }
 
-export function createCommunity(input: CreateCommunityInput): Promise<CommunitySummary> {
+export function acceptCommunityInvitation(communityId: string, signal?: AbortSignal): Promise<CommunitySummary> {
+  return apiRequest<CommunitySummary>(`/communities/${communityId}/invitations/accept`, {
+    method: 'POST',
+    auth: true,
+    signal,
+  });
+}
+
+export function declineCommunityInvitation(communityId: string, signal?: AbortSignal): Promise<void> {
+  return apiRequest<void>(`/communities/${communityId}/invitations/decline`, {
+    method: 'POST',
+    auth: true,
+    signal,
+  });
+}
+
+export function listCommunityInvitations(communityId: string, signal?: AbortSignal): Promise<{ id: string; userId: string; username: string | null; fullName: string | null; avatarPath: string | null; status: string; createdAt: string; respondedAt: string | null }[]> {
+  return apiRequest<{ id: string; userId: string; username: string | null; fullName: string | null; avatarPath: string | null; status: string; createdAt: string; respondedAt: string | null }[]>(`/communities/${communityId}/invitations`, { auth: true, signal });
+}
+
+export async function createCommunity(input: CreateCommunityInput): Promise<CommunitySummary> {
   return apiRequest<CommunitySummary>('/communities', {
     method: 'POST',
-    body: input,
+    body: {
+      name: input.name,
+      description: input.description,
+      country: input.country ?? null,
+      countryCode: input.countryCode ?? null,
+      city: input.city ?? null,
+      isGlobal: input.isGlobal ?? false,
+      category: input.category,
+      visibility: input.visibility,
+      joinPolicy: input.joinPolicy,
+      subcategoryIds: input.subcategoryIds ?? [],
+      audienceIds: input.audienceIds ?? [],
+      tags: input.tags ?? [],
+      audienceDescription: input.audienceDescription ?? null,
+      guidelines: input.guidelines ?? null,
+    },
     auth: true,
   });
 }
@@ -164,6 +199,18 @@ export function listMyCommunities(signal?: AbortSignal): Promise<MyCommunitiesVi
 
 export function listCategories(signal?: AbortSignal): Promise<Category[]> {
   return apiRequest<Category[]>('/communities/categories', { auth: true, signal });
+}
+
+export function listAudiences(signal?: AbortSignal): Promise<{ id: string; slug: string; label: string }[]> {
+  return apiRequest<{ id: string; slug: string; label: string }[]>('/communities/audiences', { auth: true, signal });
+}
+
+export function getRelatedCommunities(id: string, signal?: AbortSignal): Promise<CommunitySummary[]> {
+  return apiRequest<CommunitySummary[]>(`/communities/${id}/related`, { auth: true, signal });
+}
+
+export function getRecommendedCommunities(signal?: AbortSignal): Promise<CommunitySummary[]> {
+  return apiRequest<CommunitySummary[]>('/communities/recommended', { auth: true, signal });
 }
 
 export function listCommunityCountries(signal?: AbortSignal): Promise<CommunityFilterValue[]> {

@@ -97,6 +97,7 @@ export interface MemberRow {
 }
 
 export interface Category {
+  id?: string;
   slug: string;
   name: string;
   description?: string;
@@ -192,10 +193,12 @@ export interface CommunityFilterValue {
   value: string;
   label: string;
   count: number;
+  countryCode?: string | null;
 }
 
 export interface CommunityCityFilterValue extends CommunityFilterValue {
   country: string | null;
+  countryCode?: string | null;
 }
 
 export interface ListCommunitiesOptions {

@@ -34,8 +34,8 @@ export default function CommunitySettings({ community, onSaved }: Props) {
     defaultValues: {
       name: community.name,
       description: community.description,
-      country: community.country,
-      city: community.city,
+      country: community.country ?? '',
+      city: community.city ?? '',
       category: community.category.slug,
       visibility: community.visibility,
       joinPolicy: community.joinPolicy,

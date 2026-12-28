@@ -84,6 +84,12 @@ export const updateCommunitySchema = z
 
 export type UpdateCommunityInput = z.infer<typeof updateCommunitySchema>;
 
+export const inviteCommunityMemberSchema = z
+  .object({
+    username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/),
+  })
+  .strict();
+
 export const communityIdSchema = z.object({
   id: z.uuid('The community id is not valid'),
 });

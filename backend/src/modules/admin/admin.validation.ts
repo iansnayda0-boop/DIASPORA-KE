@@ -98,5 +98,7 @@ export const reorderCommunityCategoriesSchema = z.object({
 }).strict();
 
 export type SaveCommunityCategoryInput = z.infer<typeof saveCommunityCategorySchema>;
+export const updateCommunityCategorySchema = saveCommunityCategorySchema.omit({ slug: true });
+export type UpdateCommunityCategoryInput = z.infer<typeof updateCommunityCategorySchema>;
 export type SaveCommunitySubcategoryInput = z.infer<typeof saveCommunitySubcategorySchema>;
 export type ReorderCommunityCategoriesInput = z.infer<typeof reorderCommunityCategoriesSchema>;

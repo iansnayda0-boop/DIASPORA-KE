@@ -376,6 +376,82 @@ export async function listAudiences(viewer: AuthenticatedUser) {
   return repository.readAudiences(createUserClient(viewer.accessToken), true);
 }
 
+export async function inviteMember(
+  viewer: AuthenticatedUser,
+  communityId: string,
+  username: string,
+): Promise<{ invitationId: string; userId: string; username: string | null; status: string }> {
+  const client = createUserClient(viewer.accessToken);
+  await requireCommunity(client, communityId);
+  return repository.inviteCommunityMember(client, communityId, username);
+}
+
+export async function listInvitations(viewer: AuthenticatedUser, communityId: string) {
+  const client = createUserClient(viewer.accessToken);
+  return repository.listCommunityInvitations(client, communityId);
+}
+
+export async function acceptInvitation(viewer: AuthenticatedUser, communityId: string): Promise<CommunitySummary> {
+  const client = createUserClient(viewer.accessToken);
+  await repository.acceptCommunityInvitation(client, communityId);
+  const row = await requireCommunity(client, communityId);
+  const categories = await loadCategories(client);
+  const membership = await repository.readMembership(client, communityId, viewer.id);
+  const taxonomy = await repository.readCommunityTaxonomy(client, [communityId]);
+  const images = await signCommunityImages(client, [row]);
+  return toSummary(
+    row,
+    categories,
+    row.avatar_path ? (images.avatars.get(row.avatar_path) ?? null) : null,
+    row.cover_path ? (images.covers.get(row.cover_path) ?? null) : null,
+    membership,
+    taxonomy,
+  );
+}
+
+export async function declineInvitation(viewer: AuthenticatedUser, communityId: string): Promise<void> {
+  const client = createUserClient(viewer.accessToken);
+  await repository.declineCommunityInvitation(client, communityId);
+}
+
+export async function getRelated(viewer: AuthenticatedUser, communityId: string) {
+  const client = createUserClient(viewer.accessToken);
+  const rows = await repository.relatedCommunities(client, communityId, 6);
+  const categories = await loadCategories(client);
+  const taxonomy = await repository.readCommunityTaxonomy(client, rows.map((row) => row.id));
+  const images = await signCommunityImages(client, rows);
+  return rows.map((row) =>
+    toSummary(
+      row,
+      categories,
+      row.avatar_path ? (images.avatars.get(row.avatar_path) ?? null) : null,
+      row.cover_path ? (images.covers.get(row.cover_path) ?? null) : null,
+      null,
+      taxonomy,
+    ),
+  );
+}
+
+export async function getRecommended(viewer: AuthenticatedUser) {
+  const client = createUserClient(viewer.accessToken);
+  const rows = await repository.recommendedCommunities(client, 6);
+  const categories = await loadCategories(client);
+  const taxonomy = await repository.readCommunityTaxonomy(client, rows.map((row) => row.id));
+  const images = await signCommunityImages(client, rows);
+  const memberships = await repository.readMyMembershipsFor(client, viewer.id, rows.map((row) => row.id));
+  const membershipByCommunity = new Map(memberships.map((row) => [row.community_id, row]));
+  return rows.map((row) =>
+    toSummary(
+      row,
+      categories,
+      row.avatar_path ? (images.avatars.get(row.avatar_path) ?? null) : null,
+      row.cover_path ? (images.covers.get(row.cover_path) ?? null) : null,
+      membershipByCommunity.get(row.id) ?? null,
+      taxonomy,
+    ),
+  );
+}
+
 export async function listCountries(viewer: AuthenticatedUser) {
   return repository.listCountries(createUserClient(viewer.accessToken));
 }

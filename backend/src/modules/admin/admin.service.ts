@@ -19,6 +19,9 @@ import type {
 import type {
   AccountStatusInput,
   AssignRoleInput,
+  ReorderCommunityCategoriesInput,
+  SaveCommunityCategoryInput,
+  SaveCommunitySubcategoryInput,
   SavePermissionInput,
   SaveRoleInput,
   SetRolePermissionsInput,
@@ -383,6 +386,91 @@ export async function getOverview(user: AuthenticatedUser): Promise<AdminOvervie
     },
     recentAudit,
   };
+}
+
+export async function listCommunityCategories(user: AuthenticatedUser): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const { data, error } = await client.rpc('admin_community_taxonomy');
+  if (error) throwDatabaseError(error);
+  return data;
+}
+
+export async function saveCommunityCategory(user: AuthenticatedUser, input: SaveCommunityCategoryInput, creating: boolean): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const { data, error } = await client.rpc('admin_save_community_category', {
+    p_slug: input.slug,
+    p_name: input.name,
+    p_description: input.description,
+    p_icon: input.icon,
+    p_sort_order: input.sortOrder ?? null,
+    p_is_active: input.isActive ?? null,
+    p_create: creating,
+  });
+  if (error) throwDatabaseError(error);
+  return data;
+}
+
+export async function saveCommunitySubcategory(
+  user: AuthenticatedUser,
+  input: SaveCommunitySubcategoryInput,
+  creating: boolean,
+  categorySlug?: string,
+): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const p_category = categorySlug ?? null;
+  const { data, error } = await client.rpc('admin_save_community_subcategory', {
+    p_id: null,
+    p_category_slug: p_category,
+    p_name: input.name,
+    p_slug: input.slug,
+    p_description: input.description,
+    p_sort_order: input.sortOrder ?? null,
+    p_is_active: input.isActive ?? null,
+    p_create: creating,
+  });
+  if (error) throwDatabaseError(error);
+  return data;
+}
+
+export async function reorderCommunityCategories(user: AuthenticatedUser, slugs: string[]): Promise<void> {
+  const client = createUserClient(user.accessToken);
+  const { error } = await client.rpc('admin_reorder_community_categories', { p_slugs: slugs });
+  if (error) throwDatabaseError(error);
+}
+
+export async function updateCommunityCategory(user: AuthenticatedUser, input: SaveCommunityCategoryInput): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const { data, error } = await client.rpc('admin_save_community_category', {
+    p_slug: input.slug,
+    p_name: input.name,
+    p_description: input.description,
+    p_icon: input.icon,
+    p_sort_order: input.sortOrder ?? null,
+    p_is_active: input.isActive ?? null,
+    p_create: false,
+  });
+  if (error) throwDatabaseError(error);
+  return data;
+}
+
+export async function updateCommunitySubcategory(
+  user: AuthenticatedUser,
+  input: SaveCommunitySubcategoryInput,
+  subcategoryId: string,
+): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const { data, error } = await client.rpc('admin_save_community_subcategory', {
+    p_id: subcategoryId,
+    p_category_slug: null,
+    p_name: input.name,
+    p_slug: input.slug,
+    p_description: input.description,
+    p_sort_order: input.sortOrder ?? null,
+    p_is_active: input.isActive ?? null,
+    p_create: false,
+  });
+  if (error) throwDatabaseError(error);
+  return data;
 }
 
 export async function listRestrictions(user: AuthenticatedUser): Promise<ActiveRestrictionItem[]> {
