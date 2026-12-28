@@ -10,7 +10,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "emails:dispatch": "tsx src/scripts/dispatchEmails.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

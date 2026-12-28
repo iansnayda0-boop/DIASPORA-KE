@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createUserClient, getAdminClient, getAuthClient } from '../../config/supabase.js';
+import { createUserClient, getAuthClient } from '../../config/supabase.js';
 import { AppError } from '../../utils/AppError.js';
 import type { AuthenticatedUser } from '../../types/auth.js';
+import { isValidAvatarImage } from './avatar.validation.js';
+import { calculateProfileCompletion } from './profile.completion.js';
 import {
   PROFILE_COLUMNS,
   type Interest,
@@ -113,11 +115,14 @@ async function repairProfileRow(client: SupabaseClient, user: AuthenticatedUser)
   throw mapDbError(inserted.error) ?? new AppError(500, 'PROFILE_STORE_ERROR', 'Your profile could not be created');
 }
 
-async function signAvatarUrl(avatarPath: string | null): Promise<string | null> {
+async function signAvatarUrl(
+  client: SupabaseClient,
+  avatarPath: string | null,
+): Promise<string | null> {
   if (!avatarPath) return null;
   try {
-    const { data, error } = await getAdminClient()
-      .storage.from(AVATAR_BUCKET)
+    const { data, error } = await client.storage
+      .from(AVATAR_BUCKET)
       .createSignedUrl(avatarPath, AVATAR_URL_TTL_SECONDS);
     if (error || !data) {
       console.error('[profiles] could not sign avatar url', { message: error?.message });
@@ -125,8 +130,7 @@ async function signAvatarUrl(avatarPath: string | null): Promise<string | null> 
     }
     return data.signedUrl;
   } catch (caught) {
-    // A missing service role key or an unreachable storage service must not
-    // stop the whole profile from loading. The picture is simply left out.
+    // An unreachable storage service must not stop the profile from loading.
     console.error('[profiles] avatar signing is not available', {
       message: caught instanceof Error ? caught.message : String(caught),
     });
@@ -146,7 +150,11 @@ async function ensureProfileRow(
   return existing ?? repairProfileRow(client, user);
 }
 
-function toOwnProfile(row: ProfileRow, interests: Interest[], avatarUrl: string | null): OwnProfile {
+function toOwnProfile(
+  row: ProfileRow,
+  interests: Interest[],
+  avatarUrl: string | null,
+): OwnProfile {
   return {
     userId: row.user_id,
     fullName: row.full_name,
@@ -159,6 +167,7 @@ function toOwnProfile(row: ProfileRow, interests: Interest[], avatarUrl: string 
     profileVisibility: row.profile_visibility,
     discoverable: row.discoverable,
     interests,
+    completion: calculateProfileCompletion(row, interests),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -189,7 +198,7 @@ export async function getOwnProfile(user: AuthenticatedUser): Promise<OwnProfile
   const row = await ensureProfileRow(client, user);
   const [interests, avatarUrl] = await Promise.all([
     readInterests(client, user.id),
-    signAvatarUrl(row.avatar_path),
+    signAvatarUrl(client, row.avatar_path),
   ]);
   return toOwnProfile(row, interests, avatarUrl);
 }
@@ -287,6 +296,24 @@ export async function setAvatar(user: AuthenticatedUser, path: string): Promise<
   const client = createUserClient(user.accessToken);
   const avatarPath = assertOwnAvatarPath(user, path);
 
+  const { data: uploadedImage, error: downloadError } = await client.storage
+    .from(AVATAR_BUCKET)
+    .download(avatarPath);
+  if (downloadError) {
+    console.error('[profiles] could not verify uploaded avatar', { message: downloadError.message });
+    throw new AppError(
+      503,
+      'AVATAR_VERIFICATION_FAILED',
+      'The uploaded picture could not be verified. Please try again.',
+    );
+  }
+  if (!uploadedImage || !(await isValidAvatarImage(uploadedImage))) {
+    throw AppError.badRequest(
+      'INVALID_AVATAR_FILE',
+      'Upload a valid JPEG, PNG or WebP image no larger than 5 MB.',
+    );
+  }
+
   const current = await ensureProfileRow(client, user);
 
   const { error } = await client
@@ -297,7 +324,7 @@ export async function setAvatar(user: AuthenticatedUser, path: string): Promise<
 
   // Remove the previous file so the bucket has no orphaned objects.
   if (current.avatar_path && current.avatar_path !== avatarPath) {
-    await removeAvatarObject(current.avatar_path);
+    await removeAvatarObject(client, current.avatar_path);
   }
 
   return getOwnProfile(user);
@@ -313,16 +340,22 @@ export async function clearAvatar(user: AuthenticatedUser): Promise<OwnProfile> 
     .eq('user_id', user.id);
   if (error) throw mapDbError(error);
 
-  if (current.avatar_path) await removeAvatarObject(current.avatar_path);
+  if (current.avatar_path) await removeAvatarObject(client, current.avatar_path);
   return getOwnProfile(user);
 }
 
-async function removeAvatarObject(path: string): Promise<void> {
-  const { error } = await getAdminClient().storage.from(AVATAR_BUCKET).remove([path]);
-  if (error) {
-    // The profile is already correct. A leftover file is a clean-up task, not a
-    // failed request, so log it and continue.
-    console.error('[profiles] could not remove old avatar', { message: error.message });
+async function removeAvatarObject(client: SupabaseClient, path: string): Promise<void> {
+  try {
+    const { error } = await client.storage.from(AVATAR_BUCKET).remove([path]);
+    if (error) {
+      // The profile is already correct. A leftover file is a clean-up task, not a
+      // failed request, so log it and continue.
+      console.error('[profiles] could not remove old avatar', { message: error.message });
+    }
+  } catch (caught) {
+    console.error('[profiles] could not remove old avatar', {
+      message: caught instanceof Error ? caught.message : String(caught),
+    });
   }
 }
 
@@ -339,7 +372,7 @@ export async function getVisibleProfile(
 
   const [interests, avatarUrl] = await Promise.all([
     readInterests(client, targetUserId),
-    signAvatarUrl(row.avatar_path),
+    signAvatarUrl(client, row.avatar_path),
   ]);
   return toVisibleProfile(row, interests, avatarUrl);
 }

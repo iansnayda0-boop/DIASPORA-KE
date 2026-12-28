@@ -1,19 +1,13 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Globe2, LogOut } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { Globe2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ProfileAvatar from '../features/profiles/components/ProfileAvatar';
 import '../styles/navbar.css';
 
 export default function Navbar() {
-  const { isAuthenticated, profile, user, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { isAuthenticated, profile, user } = useAuth();
 
   const displayName = profile?.fullName ?? user?.email ?? 'Member';
-
-  async function handleSignOut() {
-    await signOut();
-    navigate('/login', { replace: true });
-  }
 
   return (
     <header className="navbar">
@@ -46,10 +40,6 @@ export default function Navbar() {
                 <ProfileAvatar url={profile?.avatarUrl ?? null} name={displayName} size="sm" />
                 <span className="nav-user-name">{displayName}</span>
               </Link>
-              <button type="button" className="btn btn-secondary" onClick={handleSignOut}>
-                <LogOut size={16} aria-hidden="true" />
-                Log out
-              </button>
             </>
           ) : (
             <>

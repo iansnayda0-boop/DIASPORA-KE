@@ -5,14 +5,6 @@ import { useAuth } from '../../../context/AuthContext';
 import PrivacySettings from '../components/PrivacySettings';
 import '../../../styles/profile.css';
 
-const ROLE_LABEL: Record<string, string> = {
-  VISITOR: 'Visitor',
-  DIASPORA_MEMBER: 'Diaspora member',
-  COMMUNITY_ORGANISER: 'Community organiser',
-  MODERATOR: 'Moderator',
-  ADMINISTRATOR: 'Administrator',
-};
-
 export default function Settings() {
   const { profile, profileLoading, me, setProfile, emailVerified } = useAuth();
 
@@ -59,15 +51,23 @@ export default function Settings() {
               {emailVerified ? 'Email verified' : 'Email not verified yet'}
             </p>
             <p className="profile-meta" style={{ marginTop: '0.5rem' }}>
-              Role: {me?.user.role ? ROLE_LABEL[me.user.role] ?? me.user.role : 'Not assigned'}
+              Role: {me?.user.roleName ?? me?.user.roleSlug ?? 'Not assigned'}
             </p>
+          </div>
+
+          <div className="profile-section">
+            <h3>Notifications</h3>
+            <p className="field-hint">Choose which updates reach you in the app and by email.</p>
+            <Link to="/settings/notifications" className="btn btn-secondary" style={{ marginTop: '0.5rem' }}>
+              Notification settings
+            </Link>
           </div>
 
           <div className="profile-section">
             <h3>Roles</h3>
             <p className="field-hint">
-              Roles are set by the team in the database. You cannot grant yourself a role, and this
-              page cannot change one.
+              Role changes are managed by authorized administrators. You cannot grant yourself a
+              role, and this page cannot change one.
             </p>
           </div>
         </aside>

@@ -2,9 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from './AppError.js';
 
 /**
- * Phase 4 error mapping. PostgREST and our SQL functions report problems in
- * three ways: a Postgres code, a PostgREST code, or an exception message that
- * we raised on purpose. The client never sees the raw text.
+ * Phase 4 and Phase 5 error mapping. PostgREST and our SQL functions report
+ * problems in three ways: a Postgres code, a PostgREST code, or an exception
+ * message that we raised on purpose. The client never sees the raw text.
  */
 
 const RPC_MESSAGES: Record<string, () => AppError> = {
@@ -43,6 +43,167 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
   INVALID_DECISION: () => AppError.badRequest('INVALID_DECISION', 'Choose approve or reject'),
   SLUG_TAKEN: () =>
     AppError.conflict('SLUG_TAKEN', 'A community with a similar name already exists'),
+
+  // -------------------------------------------------------------- Phase 5, events
+  EVENT_NOT_FOUND: () => AppError.notFound('That event was not found'),
+  EVENT_CANCELLED: () => AppError.conflict('EVENT_CANCELLED', 'This event was cancelled'),
+  EVENT_STARTED: () =>
+    AppError.conflict('EVENT_STARTED', 'This event has already started'),
+  REGISTRATION_CLOSED: () =>
+    AppError.conflict('REGISTRATION_CLOSED', 'Registration for this event has closed'),
+  EVENT_FULL: () =>
+    AppError.conflict('EVENT_FULL', 'This event is full. No places are left.'),
+  ALREADY_RSVPED: () =>
+    AppError.conflict('ALREADY_RSVPED', 'You already have a place at this event'),
+  NO_ACTIVE_RSVP: () => AppError.notFound('You do not have a place at this event'),
+  ALREADY_CANCELLED: () =>
+    AppError.conflict('ALREADY_CANCELLED', 'This event is already cancelled'),
+  COMMUNITY_REQUIRED: () =>
+    AppError.badRequest('COMMUNITY_REQUIRED', 'Choose the community for this event'),
+
+  // --------------------------------------------------------- Phase 5, connections
+  REQUEST_NOT_FOUND: () => AppError.notFound('That connection request was not found'),
+  CANNOT_CONNECT_SELF: () =>
+    AppError.badRequest('CANNOT_CONNECT_SELF', 'You cannot connect with yourself'),
+  RECIPIENT_NOT_AVAILABLE: () =>
+    AppError.badRequest(
+      'RECIPIENT_NOT_AVAILABLE',
+      'This member does not accept connection requests',
+    ),
+  ALREADY_CONNECTED: () =>
+    AppError.conflict('ALREADY_CONNECTED', 'You are already connected with this member'),
+  CONNECTION_ALREADY_REQUESTED: () =>
+    AppError.conflict('ALREADY_REQUESTED', 'A connection request between you is already pending'),
+  INCOMING_REQUEST_EXISTS: () =>
+    AppError.conflict(
+      'INCOMING_REQUEST_EXISTS',
+      'This member already sent you a request. Answer it instead.',
+    ),
+  NOT_REQUEST_RECIPIENT: () =>
+    AppError.forbidden('Only the member who received the request can answer it'),
+  NOT_REQUEST_SENDER: () =>
+    AppError.forbidden('Only the sender can cancel this request'),
+  NOT_A_PARTICIPANT: () =>
+    AppError.forbidden('You are not part of this connection'),
+  NOT_CONNECTED: () =>
+    AppError.conflict('NOT_CONNECTED', 'That connection is not active'),
+  ALREADY_RESPONDED: () =>
+    AppError.conflict('ALREADY_RESPONDED', 'That request was already answered'),
+  BLOCKED: () => AppError.forbidden('You cannot connect with this member'),
+  INVALID_BOX: () => AppError.badRequest('INVALID_BOX', 'Choose a valid list'),
+
+  // ------------------------------------------------------------ Phase 6, messaging
+  CANNOT_MESSAGE_SELF: () =>
+    AppError.badRequest('CANNOT_MESSAGE_SELF', 'You cannot message yourself'),
+  USER_NOT_FOUND: () => AppError.notFound('That member was not found'),
+  MESSAGING_RECIPIENT_UNAVAILABLE: () =>
+    AppError.badRequest(
+      'MESSAGING_RECIPIENT_UNAVAILABLE',
+      'This member is not available for private messages',
+    ),
+  CONVERSATION_NOT_FOUND: () => AppError.notFound('That conversation was not found'),
+  CONVERSATION_CLOSED: () =>
+    AppError.conflict('CONVERSATION_CLOSED', 'This conversation is closed'),
+  MESSAGE_NOT_FOUND: () => AppError.notFound('That message was not found'),
+  EMPTY_MESSAGE: () => AppError.badRequest('EMPTY_MESSAGE', 'Write a message before you send'),
+  MESSAGE_TOO_LONG: () =>
+    AppError.badRequest('MESSAGE_TOO_LONG', 'A message can hold at most 4000 characters'),
+  NOT_MESSAGE_SENDER: () =>
+    new AppError(403, 'NOT_MESSAGE_SENDER', 'You can only remove your own messages'),
+  ALREADY_DELETED: () =>
+    AppError.conflict('ALREADY_DELETED', 'That message was already removed'),
+
+  // ------------------------------------------------------------- Phase 6, safety
+  ACCOUNT_SUSPENDED: () =>
+    new AppError(403, 'ACCOUNT_SUSPENDED', 'Your account is suspended. You cannot do this now.'),
+  MESSAGING_RESTRICTED: () =>
+    new AppError(403, 'MESSAGING_RESTRICTED', 'Your account cannot send messages at this time'),
+  CANNOT_BLOCK_SELF: () => AppError.badRequest('CANNOT_BLOCK_SELF', 'You cannot block yourself'),
+  ALREADY_BLOCKED: () =>
+    AppError.conflict('ALREADY_BLOCKED', 'You already blocked this member'),
+  NOT_BLOCKED: () => AppError.notFound('You have not blocked this member'),
+  CANNOT_REPORT_SELF: () =>
+    AppError.badRequest('CANNOT_REPORT_SELF', 'You cannot report yourself'),
+  TARGET_NOT_FOUND: () => AppError.notFound('That content was not found'),
+  INVALID_TARGET: () => AppError.badRequest('INVALID_TARGET', 'Choose something to report'),
+  CANNOT_REPORT_OWN_MESSAGE: () =>
+    AppError.badRequest('CANNOT_REPORT_OWN_MESSAGE', 'You cannot report your own message'),
+  ALREADY_REPORTED: () =>
+    AppError.conflict('ALREADY_REPORTED', 'You already have an open report for this content'),
+  DESCRIPTION_TOO_LONG: () =>
+    AppError.badRequest('DESCRIPTION_TOO_LONG', 'The description can hold at most 2000 characters'),
+  OTHER_REASON_NEEDS_DESCRIPTION: () =>
+    AppError.badRequest(
+      'OTHER_REASON_NEEDS_DESCRIPTION',
+      'Describe the problem when you choose Other',
+    ),
+
+  // --------------------------------------------------------- Phase 6, moderation
+  REPORT_NOT_FOUND: () => AppError.notFound('That report was not found'),
+  MODERATOR_ONLY: () => AppError.forbidden('Only moderators can do this'),
+  ADMIN_ONLY: () => AppError.forbidden('Only administrators can do this'),
+  CANNOT_REVIEW_OWN_REPORT: () =>
+    new AppError(403, 'CANNOT_REVIEW_OWN_REPORT', 'You cannot review a report you filed'),
+  REPORT_CLOSED: () => AppError.conflict('REPORT_CLOSED', 'That report is already closed'),
+  MODERATOR_NOT_ELIGIBLE: () =>
+    AppError.badRequest('MODERATOR_NOT_ELIGIBLE', 'Choose an active moderator'),
+  INVALID_STATUS_TRANSITION: () =>
+    AppError.conflict('INVALID_STATUS_TRANSITION', 'That status change is not allowed'),
+  REASON_REQUIRED: () => AppError.badRequest('REASON_REQUIRED', 'Give a reason for the action'),
+  REASON_TOO_LONG: () => AppError.badRequest('REASON_TOO_LONG', 'The reason is too long'),
+  ACTION_NEEDS_TARGET_USER: () =>
+    AppError.badRequest('ACTION_NEEDS_TARGET_USER', 'This action needs a user to act on'),
+  ACTION_NOT_VALID_FOR_TARGET: () =>
+    AppError.badRequest(
+      'ACTION_NOT_VALID_FOR_TARGET',
+      'This action does not apply to this kind of report',
+    ),
+  NOTE_REQUIRED: () => AppError.badRequest('NOTE_REQUIRED', 'Write a note before you save'),
+  NOTE_TOO_LONG: () => AppError.badRequest('NOTE_TOO_LONG', 'The note is too long'),
+  RESTRICTION_NOT_FOUND: () =>
+    AppError.notFound('That restriction was not found or was already removed'),
+
+  // --------------------------------------------------------------- RBAC
+  ROLE_NOT_FOUND: () => AppError.notFound('That role was not found or is inactive'),
+  ROLE_IN_USE: () =>
+    AppError.conflict('ROLE_IN_USE', 'A role assigned to a user cannot be deleted'),
+  PERMISSION_NOT_FOUND: () => AppError.notFound('That permission was not found'),
+  USER_ROLE_NOT_FOUND: () =>
+    AppError.conflict('USER_ROLE_NOT_FOUND', 'The user does not have an active role assignment'),
+  CANNOT_ASSIGN_SELF: () =>
+    AppError.forbidden('You cannot change your own role'),
+  CANNOT_CHANGE_SELF_STATUS: () =>
+    AppError.forbidden('You cannot change your own account status'),
+  LAST_SUPER_ADMIN: () =>
+    AppError.conflict('LAST_SUPER_ADMIN', 'At least one Super Admin must remain assigned'),
+  SYSTEM_ROLE_PROTECTED: () =>
+    AppError.forbidden('This system role and its permissions are protected'),
+  PRIVILEGED_PERMISSION_PROTECTED: () =>
+    AppError.forbidden('This permission cannot be granted to a non-Super Admin role'),
+  USE_ACCOUNT_SUSPENSION: () =>
+    AppError.badRequest('USE_ACCOUNT_SUSPENSION', 'Use account suspension to restrict a member'),
+  INVALID_REASON: () =>
+    AppError.badRequest('INVALID_REASON', 'Provide a reason between 3 and 500 characters'),
+  INVALID_STATUS: () =>
+    AppError.badRequest('INVALID_STATUS', 'Choose a supported account status'),
+  INVALID_SORT: () =>
+    AppError.badRequest('INVALID_SORT', 'Choose a supported sort order'),
+  INVALID_EXPIRY: () =>
+    AppError.badRequest('INVALID_EXPIRY', 'The expiry must be in the future'),
+  SUPER_ADMIN_CANNOT_EXPIRE: () =>
+    AppError.badRequest('SUPER_ADMIN_CANNOT_EXPIRE', 'Super Admin assignments cannot expire'),
+  INVALID_ROLE: () =>
+    AppError.badRequest('INVALID_ROLE', 'The role information is not valid'),
+  INVALID_PERMISSION: () =>
+    AppError.badRequest('INVALID_PERMISSION', 'The permission information is not valid'),
+  INVALID_PROFILE: () =>
+    AppError.badRequest('INVALID_PROFILE', 'The profile fields are not valid'),
+  NO_PROFILE_CHANGES: () =>
+    AppError.conflict('NO_PROFILE_CHANGES', 'There are no profile changes to save'),
+  INVALID_BOOTSTRAP_INPUT: () =>
+    AppError.badRequest('INVALID_BOOTSTRAP_INPUT', 'Provide a verified account email and reason'),
+  SUPER_ADMIN_ALREADY_EXISTS: () =>
+    AppError.conflict('SUPER_ADMIN_ALREADY_EXISTS', 'A Super Admin is already configured'),
 };
 
 export interface SupabaseErrorLike {
@@ -86,23 +247,26 @@ export function mapPhaseError(
     }
     case '23514':
       return AppError.badRequest('INVALID_VALUE', 'One value in the request is not valid');
+    case '22023':
+      return AppError.badRequest('INVALID_VALUE', 'One value in the request is not valid');
     case '23503':
       return AppError.badRequest('INVALID_REFERENCE', 'One selected value does not exist');
     case '22P02':
       return AppError.badRequest('INVALID_IDENTIFIER', 'One identifier is not valid');
     case '42P01':
     case 'PGRST205':
+    case 'PGRST202':
       return new AppError(503, 'DATABASE_NOT_READY', notReadyMessage);
     case 'P0001':
     case 'P0002':
       // An SQL function raised a message we did not list. Do not echo it.
-      console.error('[communities] unlisted function error', { message: error.message });
+      console.error('[sql function] unlisted error', { message: error.message });
       return fallback;
     default:
       if (error.message?.toLowerCase().includes('could not find the table')) {
         return new AppError(503, 'DATABASE_NOT_READY', notReadyMessage);
       }
-      console.error('[phase 4] database error', {
+      console.error('[database] query error', {
         code: error.code,
         message: error.message,
         details: error.details,

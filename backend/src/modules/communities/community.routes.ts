@@ -15,6 +15,7 @@ import {
   transferOwnershipSchema,
   updateCommunitySchema,
 } from './community.validation.js';
+import { eventQuerySchema } from '../events/event.validation.js';
 import {
   cancelRequest,
   createCommunity,
@@ -28,6 +29,7 @@ import {
   joinCommunity,
   leaveCommunity,
   listCommunities,
+  listCommunityEvents,
   removeImage,
   removeMember,
   reviewRequest,
@@ -57,6 +59,13 @@ communityRouter.post(
   requireVerifiedEmail(),
   validateBody(createCommunitySchema),
   createCommunity,
+);
+
+communityRouter.get(
+  '/:id/events',
+  validateParams(communityIdSchema),
+  validateQuery(eventQuerySchema),
+  listCommunityEvents,
 );
 
 communityRouter.get('/:id', validateParams(communityIdSchema), getCommunity);

@@ -5,6 +5,11 @@ export interface AuthUserView {
   email: string | null;
   emailVerified: boolean;
   role: AppRole | null;
+  roleSlug: string | null;
+  roleName: string | null;
+  permissions: string[];
+  accountStatus: 'ACTIVE' | 'SUSPENDED' | 'UNKNOWN';
+  restriction: { reason: string; expiresAt: string | null } | null;
 }
 
 export interface AuthProfileSummary {

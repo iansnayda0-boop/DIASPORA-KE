@@ -96,7 +96,7 @@ export async function getMemberProfile(
 ): Promise<PersonProfile> {
   const client = createUserClient(viewer.accessToken);
 
-  const row = await repository.findPersonRow(client, userId);
+  const row = await repository.findPersonRow(client, userId, viewer.id);
   // RLS hides a private profile from other members, so it looks missing. That
   // is intended: the response must not reveal that the account exists.
   if (!row) throw AppError.notFound('That member was not found');

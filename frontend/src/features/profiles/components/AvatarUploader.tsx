@@ -25,6 +25,7 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
 
   useEffect(() => {
     if (!file) {
@@ -39,6 +40,7 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
   function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
     setError(null);
     setNotice(null);
+    setConfirmRemoval(false);
     const picked = event.target.files?.[0];
     if (!picked) return;
 
@@ -77,6 +79,7 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
     try {
       const updated = await removeAvatar();
       onSaved(updated);
+      setConfirmRemoval(false);
       setNotice('Your profile picture was removed.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The image could not be removed.');
@@ -136,11 +139,11 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
             </button>
           ) : null}
 
-          {profile.avatarUrl ? (
+          {profile.avatarUrl && !confirmRemoval ? (
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={handleRemove}
+              onClick={() => setConfirmRemoval(true)}
               disabled={busy}
             >
               <Trash2 size={16} aria-hidden="true" />
@@ -149,6 +152,25 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
           ) : null}
         </div>
       </div>
+
+      {profile.avatarUrl && confirmRemoval ? (
+        <div className="avatar-remove-confirmation" role="group" aria-labelledby="remove-avatar-label">
+          <p id="remove-avatar-label">Remove your current profile picture? This cannot be undone.</p>
+          <div className="avatar-editor-actions">
+            <button type="button" className="btn btn-secondary" onClick={handleRemove} disabled={busy}>
+              {busy ? 'Removing…' : 'Confirm removal'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setConfirmRemoval(false)}
+              disabled={busy}
+            >
+              Keep picture
+            </button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

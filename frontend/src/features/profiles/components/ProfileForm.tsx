@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -49,6 +49,16 @@ export default function ProfileForm({ profile, interests, onSaved }: Props) {
       interestIds: profile.interests.map((interest) => interest.id),
     },
   });
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [isDirty]);
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -190,7 +200,15 @@ export default function ProfileForm({ profile, interests, onSaved }: Props) {
           {isSubmitting ? <span className="spinner" aria-hidden="true" /> : null}
           {isSubmitting ? 'Saving…' : 'Save changes'}
         </button>
-        <Link to="/profile" className="btn btn-secondary">
+        <Link
+          to="/profile"
+          className="btn btn-secondary"
+          onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+            if (isDirty && !window.confirm('Discard your unsaved profile changes?')) {
+              event.preventDefault();
+            }
+          }}
+        >
           Cancel
         </Link>
       </div>

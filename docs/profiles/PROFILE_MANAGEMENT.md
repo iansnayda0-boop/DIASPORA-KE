@@ -33,6 +33,24 @@ pages does not cause repeated requests. After a save, the API response replaces 
 | GET | `/api/profiles/:id` | Bearer | Another member's profile, subject to visibility |
 | GET | `/api/interests` | none | Reference list for the interest picker |
 
+## Profile completion
+
+`GET /api/profiles/me` includes a server-calculated completion percentage and the missing next
+steps. It is calculated from stored name, location, avatar, biography, occupation and interests;
+the browser cannot submit or override the score. It is not stored separately, so successful edits
+and avatar changes update it from the same profile data.
+
+The edit form warns before discarding unsaved changes. Avatar removal requires a separate
+confirmation.
+
+## Avatar validation and access
+
+The browser checks file size and the declared image type before upload. The private Storage bucket
+also limits size and allowed MIME types. Before saving an avatar path, the API downloads the
+caller's own object with the user's token and checks its size, content type and JPEG/PNG/WebP
+signature. Signing URLs and deleting old pictures also use the user's token, so profile image
+operations remain subject to Storage RLS and do not require the service-role key.
+
 ## Ownership
 
 The API never accepts a `user_id` in the body. `UpdateProfileSchema` is `.strict()`, so a request

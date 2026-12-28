@@ -3,6 +3,8 @@ import { success } from '../../utils/apiResponse.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
 import * as communityService from './community.service.js';
+import * as eventService from '../events/event.service.js';
+import type { EventQuery } from '../events/event.validation.js';
 import type {
   CommunityImageInput,
   CommunityQuery,
@@ -181,4 +183,13 @@ export const removeImage = asyncHandler(async (request: Request, response: Respo
     kind,
   );
   response.json(success(community, 'Community image removed'));
+});
+
+export const listCommunityEvents = asyncHandler(async (request: Request, response: Response) => {
+  const page = await eventService.listCommunityEvents(
+    currentUser(request),
+    idOf(request),
+    queryOf<EventQuery>(request),
+  );
+  response.json(success(page, 'Community events'));
 });

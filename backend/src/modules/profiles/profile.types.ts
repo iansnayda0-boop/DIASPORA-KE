@@ -6,6 +6,11 @@ export interface Interest {
   name: string;
 }
 
+export interface ProfileCompletion {
+  percentage: number;
+  nextSteps: string[];
+}
+
 /** Shape of a row in public.profiles as PostgREST returns it. */
 export interface ProfileRow {
   id: string;
@@ -36,6 +41,7 @@ export interface OwnProfile {
   profileVisibility: ProfileVisibility;
   discoverable: boolean;
   interests: Interest[];
+  completion: ProfileCompletion;
   createdAt: string;
   updatedAt: string;
 }

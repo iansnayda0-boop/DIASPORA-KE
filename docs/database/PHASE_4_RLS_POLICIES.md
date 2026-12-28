@@ -46,6 +46,11 @@ of raising.
 
 ## Test procedure (needs a real project)
 
+`database/tests/phase4_rls_test.sql` runs the checks below against two fake accounts. It makes
+both accounts, runs the checks as each one, then deletes the accounts and the communities it made.
+Run it once in the Supabase SQL editor after the migrations. The last grid shows PASS or FAIL for
+each check. The manual procedure below is the same set of checks, written out step by step.
+
 Two accounts are enough: **A** (owner) and **B** (other member).
 
 1. Apply migrations 0001–0012 and both seeds.

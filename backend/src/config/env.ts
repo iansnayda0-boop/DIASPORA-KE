@@ -25,7 +25,10 @@ export const config = {
     // Server only. Used by trusted backend operations in later phases.
     serviceRoleKey: optional('SUPABASE_SERVICE_ROLE_KEY'),
   },
+  // Email (server only). Never exposed to the client bundle.
   resendApiKey: optional('RESEND_API_KEY'),
+  emailFrom: optional('EMAIL_FROM'),
+  appBaseUrl: optional('APP_BASE_URL', optional('FRONTEND_URL', 'http://localhost:5173')),
 } as const;
 
 export function assertServerPort(port = config.port): void {

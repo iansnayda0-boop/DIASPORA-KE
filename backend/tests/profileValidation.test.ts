@@ -5,6 +5,7 @@ import {
   updatePrivacySchema,
   updateProfileSchema,
 } from '../src/modules/profiles/profile.validation.js';
+import { isValidAvatarImage } from '../src/modules/profiles/avatar.validation.js';
 
 describe('updateProfileSchema', () => {
   it('accepts a normal edit', () => {
@@ -76,5 +77,37 @@ describe('profile and avatar identifiers', () => {
 
   it('requires an avatar path', () => {
     expect(avatarPathSchema.safeParse({ path: '' }).success).toBe(false);
+  });
+});
+
+describe('uploaded avatar content', () => {
+  it('accepts supported image signatures with matching content types', async () => {
+    const png = new Blob(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+      { type: 'image/png' },
+    );
+    const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+    const webp = new Blob(
+      [new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])],
+      { type: 'image/webp' },
+    );
+
+    await expect(isValidAvatarImage(png)).resolves.toBe(true);
+    await expect(isValidAvatarImage(jpeg)).resolves.toBe(true);
+    await expect(isValidAvatarImage(webp)).resolves.toBe(true);
+  });
+
+  it('rejects mismatched content types, invalid signatures and oversized blobs', async () => {
+    const mismatched = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], {
+      type: 'image/jpeg',
+    });
+    const invalid = new Blob(['not an image'], { type: 'image/png' });
+    const oversized = new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], {
+      type: 'image/png',
+    });
+
+    await expect(isValidAvatarImage(mismatched)).resolves.toBe(false);
+    await expect(isValidAvatarImage(invalid)).resolves.toBe(false);
+    await expect(isValidAvatarImage(oversized)).resolves.toBe(false);
   });
 });

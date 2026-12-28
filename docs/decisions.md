@@ -171,3 +171,35 @@ The filter dropdowns are filled from SQL functions that group existing rows, wit
 value. That avoids free-text spelling variants ("Germany" and "germany") and shows the member how
 many matches a value has. The profile form itself still accepts free text, so the catalogue grows
 from real data rather than a hard-coded list.
+
+## AD-24 — Events use a category catalogue
+Like communities, events use a catalogue table plus a foreign key. A free-text
+category would drift. Ten categories are seeded in `0003_event_categories.sql`.
+
+## AD-25 — Event capacity is enforced in SQL with a row lock
+`public.rsvp_event()` locks the event row with `for update` before it counts
+GOING rows. The table constraint `maximum_capacity >= attendee_count` is a
+second safety net. The browser never checks capacity.
+
+## AD-26 — Meeting links are not readable through the table grant
+`online_meeting_url` is left out of the column grant on `events`. It is returned
+only through `public.event_meeting_link()`, which checks that the caller manages
+the event or holds a GOING RSVP.
+
+## AD-27 — Connections use a canonical pair
+`connection_requests` stores `pair_low` and `pair_high` as generated columns. A
+partial unique index on active statuses rejects duplicate and reverse requests
+in the database.
+
+## AD-28 — Blocking is a compatibility boundary in Phase 5
+There is no `blocks` table yet. `public.hidden_pair()` and
+`backend/src/services/safety.ts` return `false`. Phase 6 replaces both bodies.
+
+## AD-29 — Notifications and audit logging are deferred
+No notification engine or audit table exists. Phase 5 documents the gap and does
+not create a duplicate engine.
+
+## AD-30 — Event and connection frontend pages are deferred
+The backend, types and services for both modules are complete. The pages and
+components were deferred because the database code has not been run and no
+browser is available. They follow the established patterns.

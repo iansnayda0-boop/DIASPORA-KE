@@ -59,6 +59,55 @@ async function loadUser(token: string): Promise<LoadedUser> {
     role = roleResult.data.role;
   }
 
+  let rbacRole: string | null = null;
+  let rbacRoleName: string | null = null;
+  let permissions: string[] = [];
+  let accountStatus: AuthenticatedUser['accountStatus'] = 'UNKNOWN';
+  let accountRestriction: AuthenticatedUser['accountRestriction'] = null;
+  const contextResult = await client.rpc('get_my_rbac_context');
+  if (contextResult.error) {
+    console.error('[auth] could not load authorization context', { code: contextResult.error.code });
+    throw new AppError(
+      503,
+      'AUTHORIZATION_UNAVAILABLE',
+      'Account permissions could not be verified. Please try again.',
+    );
+  }
+  if (!contextResult.data || typeof contextResult.data !== 'object') {
+    throw new AppError(503, 'AUTHORIZATION_UNAVAILABLE', 'Account permissions could not be verified. Please try again.');
+  }
+
+  const context = contextResult.data as {
+    role?: unknown;
+    roleName?: unknown;
+    permissions?: unknown;
+    accountStatus?: unknown;
+    restriction?: unknown;
+  };
+  if (
+    !Array.isArray(context.permissions) ||
+    !context.permissions.every((permission) => typeof permission === 'string') ||
+    (context.accountStatus !== 'ACTIVE' && context.accountStatus !== 'SUSPENDED')
+  ) {
+    throw new AppError(503, 'AUTHORIZATION_UNAVAILABLE', 'Account permissions could not be verified. Please try again.');
+  }
+  if (typeof context.role === 'string') rbacRole = context.role;
+  if (typeof context.roleName === 'string') rbacRoleName = context.roleName;
+  permissions = context.permissions;
+  accountStatus = context.accountStatus;
+  if (
+    context.restriction &&
+    typeof context.restriction === 'object' &&
+    'reason' in context.restriction &&
+    typeof context.restriction.reason === 'string'
+  ) {
+    const restriction = context.restriction as { reason: string; expiresAt?: unknown };
+    accountRestriction = {
+      reason: restriction.reason,
+      expiresAt: typeof restriction.expiresAt === 'string' ? restriction.expiresAt : null,
+    };
+  }
+
   return {
     client,
     user: {
@@ -66,6 +115,11 @@ async function loadUser(token: string): Promise<LoadedUser> {
       email: data.user.email ?? null,
       emailVerified: Boolean(data.user.email_confirmed_at ?? data.user.confirmed_at),
       role,
+      rbacRole,
+      rbacRoleName,
+      permissions,
+      accountStatus,
+      accountRestriction,
       accessToken: token,
     },
   };
@@ -77,6 +131,20 @@ export function authenticate(): RequestHandler {
     const token = readBearerToken(request);
     loadUser(token)
       .then(({ user }) => {
+        const path = `${request.baseUrl}${request.path}`;
+        const suspendedReadAllowed =
+          request.method === 'GET' &&
+          (path.endsWith('/auth/me') ||
+            path.endsWith('/auth/status') ||
+            path.endsWith('/profiles/me'));
+        if (user.accountStatus === 'SUSPENDED' && !suspendedReadAllowed) {
+          next(new AppError(
+            403,
+            'ACCOUNT_SUSPENDED',
+            'Your account is suspended. Only account information and recovery are available.',
+          ));
+          return;
+        }
         request.auth = user;
         next();
       })

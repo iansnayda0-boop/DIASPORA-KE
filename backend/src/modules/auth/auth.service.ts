@@ -48,6 +48,11 @@ export async function getMe(user: AuthenticatedUser): Promise<AuthMeView> {
       email: user.email,
       emailVerified: user.emailVerified,
       role: user.role,
+      roleSlug: user.rbacRole,
+      roleName: user.rbacRoleName,
+      permissions: user.permissions,
+      accountStatus: user.accountStatus,
+      restriction: user.accountRestriction,
     },
     profile: await readProfileSummary(user),
   };

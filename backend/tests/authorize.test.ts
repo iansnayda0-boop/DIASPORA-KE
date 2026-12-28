@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Request, Response } from 'express';
-import { authorize, authorizeAtLeast } from '../src/middleware/authorize.js';
+import { authorize, authorizeAtLeast, authorizePermission } from '../src/middleware/authorize.js';
 import type { AppRole, AuthenticatedUser } from '../src/types/auth.js';
 
 function makeUser(role: AppRole | null): AuthenticatedUser {
@@ -9,6 +9,10 @@ function makeUser(role: AppRole | null): AuthenticatedUser {
     email: 'member@example.com',
     emailVerified: true,
     role,
+    rbacRole: role === 'ADMINISTRATOR' ? 'admin' : 'member',
+    rbacRoleName: role === 'ADMINISTRATOR' ? 'Admin' : 'Member',
+    permissions: role === 'ADMINISTRATOR' ? ['users.view'] : [],
+    accountStatus: 'ACTIVE',
     accessToken: 'header.payload.signature',
   };
 }
@@ -59,5 +63,10 @@ describe('authorize', () => {
     });
 
     expect(outcome).toBe('error');
+  });
+
+  it('allows only database-resolved permissions', () => {
+    expect(run(authorizePermission('users.view'), 'ADMINISTRATOR')).toEqual({ kind: 'next' });
+    expect(run(authorizePermission('roles.create'), 'ADMINISTRATOR')?.kind).toBe('error');
   });
 });

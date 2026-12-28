@@ -46,3 +46,19 @@ export function authorizeAtLeast(minimum: AppRole): RequestHandler {
     next();
   };
 }
+
+/** Allows a request only when the database-resolved permission is present. */
+export function authorizePermission(permission: string): RequestHandler {
+  return (request: Request, _response: Response, next: NextFunction): void => {
+    const user = request.auth;
+    if (!user) {
+      next(new AppError(401, 'UNAUTHORIZED', 'Authentication is required'));
+      return;
+    }
+    if (!user.permissions.includes(permission)) {
+      next(new AppError(403, 'FORBIDDEN', 'You do not have permission to do this'));
+      return;
+    }
+    next();
+  };
+}

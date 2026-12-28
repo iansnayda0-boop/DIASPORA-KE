@@ -41,7 +41,15 @@ export default function Dashboard() {
         <article className="card stat-card">
           <h2>Account</h2>
           <p style={{ fontSize: '1rem', wordBreak: 'break-word' }}>{user?.email}</p>
-          <small>{me?.user.role ? `Role: ${me.user.role}` : 'Role not assigned'}</small>
+          <small>
+            {me?.user.roleName
+              ? `Role: ${me.user.roleName}`
+              : me?.user.roleSlug
+                ? `Role: ${me.user.roleSlug}`
+                : me?.user.role
+                  ? `Role: ${me.user.role}`
+                  : 'Role not assigned'}
+          </small>
         </article>
 
         <article className="card stat-card">
@@ -55,8 +63,20 @@ export default function Dashboard() {
 
         <article className="card stat-card">
           <h2>Interests</h2>
-          <p>{profile?.interests.length ?? 0}</p>
-          <small>Chosen interests</small>
+          {profile?.interests.length ? (
+            <ul className="dashboard-interest-list" aria-label="Chosen interests">
+              {profile.interests.map((interest) => (
+                <li key={interest.id} className="chip">
+                  {interest.name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="dashboard-interest-empty">No interests added</p>
+          )}
+          <small>
+            <Link to="/profile/edit">Add or update interests</Link>
+          </small>
         </article>
 
         <article className="card stat-card">

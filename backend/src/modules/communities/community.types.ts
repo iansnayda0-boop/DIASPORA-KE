@@ -1,7 +1,7 @@
 export const COMMUNITY_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
 export type CommunityVisibility = (typeof COMMUNITY_VISIBILITIES)[number];
 
-export const COMMUNITY_JOIN_POLICIES = ['OPEN', 'APPROVAL'] as const;
+export const COMMUNITY_JOIN_POLICIES = ['OPEN', 'APPROVAL', 'INVITE_ONLY'] as const;
 export type CommunityJoinPolicy = (typeof COMMUNITY_JOIN_POLICIES)[number];
 
 export const MEMBERSHIP_ROLES = ['OWNER', 'ORGANISER', 'MEMBER'] as const;
@@ -25,8 +25,9 @@ export interface CommunityRow {
   name: string;
   slug: string;
   description: string;
-  country: string;
-  city: string;
+  country: string | null;
+  city: string | null;
+  country_code: string | null;
   category: string;
   visibility: CommunityVisibility;
   join_policy: CommunityJoinPolicy;
@@ -34,8 +35,34 @@ export interface CommunityRow {
   cover_path: string | null;
   created_by: string | null;
   member_count: number;
+  audience_description: string | null;
+  guidelines: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CommunitySubcategory {
+  id: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  description: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface CommunityAudience {
+  id: string;
+  slug: string;
+  label: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface CommunityTag {
+  id: string;
+  slug: string;
+  name: string;
 }
 
 /** public.community_memberships as PostgREST returns it. */
@@ -72,6 +99,11 @@ export interface MemberRow {
 export interface Category {
   slug: string;
   name: string;
+  description?: string;
+  icon?: string;
+  displayOrder?: number;
+  isActive?: boolean;
+  subcategories?: CommunitySubcategory[];
 }
 
 export interface CommunityViewer {
@@ -80,6 +112,7 @@ export interface CommunityViewer {
   status: MembershipStatus | null;
   canManage: boolean;
   isOwner: boolean;
+  hasInvitation?: boolean;
 }
 
 export interface CommunitySummary {
@@ -87,14 +120,20 @@ export interface CommunitySummary {
   name: string;
   slug: string;
   description: string;
-  country: string;
-  city: string;
+  country: string | null;
+  city: string | null;
+  countryCode: string | null;
   category: Category;
   visibility: CommunityVisibility;
   joinPolicy: CommunityJoinPolicy;
   avatarUrl: string | null;
   coverUrl: string | null;
   memberCount: number;
+  audienceDescription: string | null;
+  guidelines: string | null;
+  subcategories: CommunitySubcategory[];
+  audiences: CommunityAudience[];
+  tags: CommunityTag[];
   createdAt: string;
   updatedAt: string;
   viewer: CommunityViewer;
@@ -164,6 +203,11 @@ export interface ListCommunitiesOptions {
   country?: string;
   city?: string;
   category?: string;
+  subcategory?: string;
+  audience?: string;
+  tag?: string;
+  countryCode?: string;
+  global?: boolean;
   visibility?: CommunityVisibility | 'ALL';
   // Communities the caller belongs to. Used so a PRIVATE or ALL filter can
   // never list a private community the caller is not a member of.
@@ -175,7 +219,7 @@ export interface ListCommunitiesOptions {
 }
 
 export const COMMUNITY_COLUMNS =
-  'id, name, slug, description, country, city, category, visibility, join_policy, avatar_path, cover_path, created_by, member_count, created_at, updated_at';
+  'id, name, slug, description, country, city, country_code, category, visibility, join_policy, avatar_path, cover_path, created_by, member_count, audience_description, guidelines, created_at, updated_at';
 
 export const MEMBERSHIP_COLUMNS =
   'id, community_id, user_id, role, status, requested_at, approved_at, approved_by, joined_at, created_at, updated_at';

@@ -1,6 +1,18 @@
 # Development progress
 
-Last update: 27 December 2026
+Last update: 28 December 2026
+
+## Current Supabase go-live status
+
+- Applied migrations `0001`–`0029` in order to the `Diaspora KE` project and
+  verified all 29 entries in migration history.
+- Ran `database/tests/role_based_access_control_test.sql`; it returned the
+  required `RBAC database policy tests passed` result.
+- Bootstrapped the first Super Admin for a verified account after explicit
+  confirmation. A database-backed permission check and the `/admin` overview
+  both succeeded.
+- Desktop overview was visually checked. Mobile viewport and the remaining
+  admin pages are still pending.
 
 ## Phases
 
@@ -8,9 +20,9 @@ Last update: 27 December 2026
 | --- | --- |
 | 1 – Foundation | Complete |
 | 2 – Database foundation | Never built separately; created piece by piece in Phases 3 and 4 |
-| 3 – Authentication and profiles | Code complete and audited, **live verification blocked**: migrations not applied, secret key missing |
-| 4 – Discovery and communities | Code complete and checked (types, tests, build, route guards). **Database work not run**: migrations 0008–0012 not applied |
-| 5 to 8 | Not started |
+| 3 – Authentication and profiles | Code complete and audited; migrations applied, broader live auth/profile verification pending |
+| 4 – Discovery and communities | Code complete and checked; migrations applied, RLS journey and browser acceptance checks pending |
+| 5 to 8 | In progress; migrations 0001–0029 applied and RBAC database test passed; mobile/admin-page review pending |
 
 ## Phase 3 log
 
@@ -187,18 +199,16 @@ Phase 4 database: `database/migrations/0008` to `0012`, `database/seeds/0002_com
 
 ## Outstanding work
 
-1. **Apply migrations 0001–0012 and both seeds to the Supabase project.** The secret key or the
-   database password is still missing. Without this, nothing that touches Postgres, Auth or Storage
-   has been exercised.
-2. **Run the RLS procedure** in `docs/database/PHASE_4_RLS_POLICIES.md` with two accounts, then fill
-   in the acceptance table in `docs/testing/PHASE_4_TEST_REPORT.md`.
+1. Apply the relevant database seed files if seeded interests, community categories, or event
+   categories are required; seeds were not part of the `0001`–`0029` migration batch.
+2. **Run the Phase 4 RLS procedure** in `docs/database/PHASE_4_RLS_POLICIES.md` with two accounts,
+   then fill in the acceptance table in `docs/testing/PHASE_4_TEST_REPORT.md`.
 3. **Run the Phase 4 journey**: create a community, join an open one, request to join an approval
    one, approve, reject, leave, transfer ownership.
-4. **Look at the pages in a browser**, desktop and mobile. No Phase 3 or Phase 4 page has been seen.
+4. **Finish browser acceptance checks**: review the remaining `/admin` pages and mobile layouts.
 5. **Set dashboard options**: Site URL, redirect URLs, confirm email, minimum password length 8,
    email templates.
-6. Later Phase 2 tables are still missing: events, connections, messages, blocks, reports,
-   notifications. They belong to Phases 5 to 7.
+6. Notifications are not included in migrations `0001`–`0029`; they remain future work.
 7. Field-level profile privacy is not implemented. The reason and a design option are in
    `docs/profiles/PROFILE_PRIVACY.md`.
 8. Only the public email endpoint has a rate limit. Add a general limiter before a public
@@ -207,3 +217,196 @@ Phase 4 database: `database/migrations/0008` to `0012`, `database/seeds/0002_com
    of Phase 4 scope.
 10. Interest matching beyond 1000 link rows needs the SQL rewrite noted in
     `docs/database/PHASE_4_SCHEMA_CHANGES.md`.
+
+## Phase 5 log
+
+### 5.1 Inspection
+
+- Read the whole project again. Found no events, attendee or connection tables.
+- No `blocks` table exists. Phase 6 owns it.
+- Wrote `docs/inspection/PHASE_5_INSPECTION.md`.
+
+### 5.2 Database design
+
+- Migration `0013`: enums, `event_categories`, `events`, `event_attendees`,
+  constraints, indexes, generated `is_full` flag.
+- Migration `0014`: permission helpers, attendee-count trigger, `create_event`,
+  `cancel_event`, `rsvp_event` with a row lock, `cancel_rsvp`,
+  `list_event_attendees`, country and city lookups.
+- Migration `0015`: `connection_status` enum and `connection_requests` with a
+  canonical pair and a partial unique index.
+- Migration `0016`: `hidden_pair` compatibility hook, the request lifecycle,
+  `connection_with`, `list_connections`, `list_connection_suggestions`.
+- Migration `0017`: RLS and column grants, `event_meeting_link()`, a community
+  change guard trigger.
+- Migration `0018`: `event-posters` and `event-covers` private buckets.
+- Seed `0003`: ten event categories.
+
+### 5.3 Event backend
+
+- `modules/events` with routes, controller, service, repository, validation and
+  types. 12 endpoints under `/api/events`, plus
+  `GET /api/communities/:id/events`.
+- RSVP capacity is enforced in SQL with a row lock.
+
+### 5.4 Event frontend
+
+- Types and service in `features/events/`. Pages and components are deferred.
+
+### 5.5 to 5.7 Connections
+
+- `modules/connections` with 8 endpoints under `/api/connections`.
+- Types and service in `features/connections/`. Pages and components are deferred.
+
+### 5.8 to 5.10
+
+- Backend type-check: pass. Frontend type-check: pass.
+- Backend tests: 94 pass. Frontend tests: 31 pass.
+- Database code not run: migrations not applied.
+- Report: `docs/reports/PHASE_5_COMPLETION_REPORT.md`.
+
+## Role-based access control
+
+- Added migration `0028_role_based_access_control.sql`: canonical role and
+  permission catalogs, database-checked permission functions, role assignment
+  and audit history, account restrictions, and restrictive suspended-account
+  read policies. Existing `user_roles` assignments remain the compatibility
+  projection, including the legacy community-organiser role; signup now
+  assigns the default `member` role.
+- Added the admin API and frontend for user directory and profile management,
+  role assignment/history, account status, custom role/permission management,
+  and audit events. Route authorization and `/auth/me` use the database-loaded
+  permission context.
+- Protected the first Super Admin bootstrap as a database-owner-only action.
+  Bootstrap and Super Admin assignment/suspension changes are serialized to
+  prevent concurrent requests from removing the last active administrator.
+- Added `database/tests/role_based_access_control_test.sql` and deployment
+  instructions in `docs/roles/ROLE_BASED_ACCESS_CONTROL.md`.
+- Validation after integration: type-check passed, backend tests passed (104),
+  frontend tests passed (31), and the production build passed. Existing Vite
+  dependency-option and bundle-size warnings remain.
+- Migrations `0001`–`0029` have been applied to the connected Supabase project.
+  The RBAC SQL test returned `RBAC database policy tests passed`; the first
+  Super Admin bootstrap and a database-backed admin-permission check succeeded.
+  The Phase 4 RLS procedure and broader live application checks remain pending.
+
+## Phase 6 log
+
+### 6.1 Inspection
+
+- Wrote `docs/PHASE_6/01_SYSTEM_INSPECTION_AND_SECURITY_AUDIT.md`.
+- Found no messaging, blocks, reports, moderation, notifications or audit tables.
+- Found that `profiles` has a table-level update grant, so account status went
+  into a separate table.
+- Noted that Phase 5 client pages for events and connections are missing.
+
+### 6.2 Database
+
+- `0019` messaging schema, `0020` blocking, `0021` restrictions and audit,
+  `0022` messaging functions, `0023` reporting schema, `0024` moderation
+  functions, `0025` RLS, `0026` connection guards, `0027` moderation target.
+- `0028` RBAC was added in the same repository by parallel work. It overrides
+  `is_moderator` and `is_administrator` with permission checks and reuses the
+  Phase 6 tables.
+
+### 6.3 to 6.9 Backend and client
+
+- Backend modules: `messaging`, `safety`, `moderation`. Middleware:
+  `accountStatus.ts`. Discovery now hides blocked pairs.
+- Client: messaging inbox and conversation, blocked members, my reports,
+  moderation dashboard, queue, review and history. Block and report actions on
+  member profiles and conversations. Navigation entries added.
+
+### 6.10 to 6.18 Checks
+
+- Backend type-check: pass. Frontend type-check: pass.
+- Backend tests: 141 pass (16 new validation, 21 new route tests).
+- Frontend tests: 35 pass (4 new). Frontend build: pass.
+- Migrations not applied. No live RLS run. No browser review.
+
+### 6.19 Documentation
+
+- Fifteen documents in `docs/PHASE_6/` plus
+  `docs/PHASE_6/VERIFICATION/rls_phase6.sql`.
+
+### 6.20 Decision
+
+- NOT READY FOR PHASE 7 until migrations are applied and the live checks run.
+
+## RBAC, authorization and administration
+
+### Database
+
+- `0028_role_based_access_control.sql`: `roles`, `permissions`,
+  `role_permissions`, `role_assignment_logs`; `user_roles` extension; seed
+  roles and grants; RBAC functions; RLS; write guards; new-user `member`
+  default.
+- `0029_admin_overview.sql`: `role_management_overview()` and
+  `role_management_active_restrictions()`.
+- `database/tests/role_based_access_control_test.sql`: database security
+  checks, including the new overview and restriction functions.
+
+### Backend
+
+- Admin module served at `/api/admin`. All routes use `authenticate()` and
+  `authorizePermission()`. Added `/overview` and `/restrictions`.
+- `authenticate()` loads the RBAC context and enforces suspension.
+- `adminRoutes.test.ts`: 14 endpoints return 401 without a token.
+
+### Frontend
+
+- Admin pages: overview, users, verification, roles, permissions, account
+  restrictions, audit log. Routes and navigation use the database permissions.
+- Role and permission management moved out of the user page into their own
+  pages.
+
+### Checks
+
+- Backend type-check: pass. Frontend type-check: pass.
+- Backend tests: 155 pass (12 files). Frontend tests: 35 pass (5 files).
+- Frontend build: pass.
+- Migrations `0001`–`0029` applied; the RBAC database test passed. The first
+  Super Admin bootstrap and authenticated overview permission check succeeded.
+  The `/admin` overview rendered on desktop; mobile and remaining admin pages
+  have not yet been reviewed.
+
+### Documentation
+
+- `docs/roles/ROLE_BASED_ACCESS_CONTROL.md` (architecture, hierarchy, matrix).
+- `docs/roles/RBAC_IMPLEMENTATION_REPORT.md` (final report).
+
+## Phase 7 log
+
+### 7.1 Inspection and audit
+- Wrote `docs/PHASE_7/PHASE_7_INITIAL_AUDIT.md`. Found no notification tables,
+  service, email integration or notification UI; `RESEND_API_KEY` existed in
+  config but was unused.
+
+### 7.2 to 7.9 Backend, database, email and triggers
+- Added migration `0030_phase7_notifications.sql` (notifications, preferences,
+  email outbox, enums, indexes, RLS, column grants). **Not applied yet.**
+- Added `backend/src/modules/notifications/*` and `backend/src/modules/email/*`:
+  central `notify()`, preference checks, templates, dedupe, transactional
+  outbox, Resend provider with retry/backoff, dispatcher script
+  (`npm run emails:dispatch -w backend`).
+- Mounted `/api/notifications` and `/api/notification-preferences`.
+- Wired triggers into connections, communities, events, messaging, moderation
+  and account status changes.
+- Config: added `EMAIL_FROM` and `APP_BASE_URL` (backend only).
+
+### 7.10 to 7.13 Frontend and tests
+- Added notifications feature: bell with badge, recent dropdown, notifications
+  page with filters/pagination, settings page, responsive CSS, routes and
+  header link.
+- Backend tests: 196 pass (16 files, 4 new Phase 7 files). Frontend tests: 39
+  pass (6 files). Backend and frontend type checks pass. Frontend build passes.
+
+### 7.14 Documentation
+- Ten documents in `docs/PHASE_7/` plus
+  `docs/PHASE_7/VERIFICATION/phase7_rls_verify.sql` and screenshot folders
+  (empty, no browser available).
+
+### 7.15 Status
+- **NOT READY FOR PHASE 8**: migration `0030` has not been applied; live
+  two-user RLS, integration journey, Resend delivery and responsive browser
+  checks were not run. See `docs/PHASE_7/PHASE_7_COMPLETION_REPORT.md`.

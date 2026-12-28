@@ -94,6 +94,17 @@ export interface PeoplePage {
 }
 
 /**
+ * User ids hidden by a block in either direction. Phase 6 owns the blocks
+ * table; before the migration exists the call fails softly and discovery
+ * simply shows the usual list.
+ */
+async function blockedUserIds(client: SupabaseClient): Promise<string[]> {
+  const { data, error } = await client.rpc('blocked_user_ids');
+  if (error || !Array.isArray(data)) return [];
+  return (data as string[]).filter((id) => typeof id === 'string');
+}
+
+/**
  * Server-side search. RLS already hides private profiles; the explicit
  * discoverable and visibility conditions keep the query honest even if a
  * policy changes, and they match the partial index from migration 0002.
@@ -112,6 +123,11 @@ export async function searchPeople(
   if (options.excludeUserId) query = query.neq('user_id', options.excludeUserId);
   if (options.country) query = query.eq('country_of_residence', options.country);
   if (options.city) query = query.eq('city_of_residence', options.city);
+
+  const blocked = await blockedUserIds(client);
+  if (blocked.length > 0) {
+    query = query.not('user_id', 'in', `(${blocked.join(',')})`);
+  }
 
   if (options.term) {
     const like = `%${options.term}%`;
@@ -149,7 +165,16 @@ export async function searchPeople(
 export async function findPersonRow(
   client: SupabaseClient,
   userId: string,
+  viewerId?: string,
 ): Promise<PersonRow | null> {
+  if (viewerId) {
+    const { data: hidden } = await client.rpc('hidden_pair', {
+      p_user_a: viewerId,
+      p_user_b: userId,
+    });
+    if (hidden === true) return null;
+  }
+
   const { data, error } = await client
     .from('profiles')
     .select(PERSON_COLUMNS)

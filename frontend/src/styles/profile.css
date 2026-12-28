@@ -98,6 +98,35 @@
   white-space: pre-line;
 }
 
+.profile-completion {
+  margin-top: 1.25rem;
+}
+
+.profile-completion-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.profile-completion-heading h2 {
+  font-size: 1.15rem;
+}
+
+.profile-completion-progress {
+  display: block;
+  width: 100%;
+  height: 0.8rem;
+  margin: 0.5rem 0 1rem;
+  accent-color: var(--brand-emerald);
+}
+
+.profile-completion-steps {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+}
+
 .chip-list {
   display: flex;
   flex-wrap: wrap;

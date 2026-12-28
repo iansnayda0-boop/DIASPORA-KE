@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Pencil, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LogOut, Pencil, ShieldCheck } from 'lucide-react';
 import Alert from '../../../components/feedback/Alert';
 import LoadingScreen from '../../../components/feedback/LoadingScreen';
 import { useAuth } from '../../../context/AuthContext';
@@ -8,8 +8,14 @@ import ProfileCard from '../components/ProfileCard';
 import '../../../styles/profile.css';
 
 export default function MyProfile() {
-  const { profile, profileLoading, error, refreshAccount } = useAuth();
+  const { profile, profileLoading, error, refreshAccount, signOut } = useAuth();
+  const navigate = useNavigate();
   const [retrying, setRetrying] = useState(false);
+
+  async function handleSignOut() {
+    await signOut();
+    navigate('/login', { replace: true });
+  }
 
   async function handleRetry() {
     setRetrying(true);
@@ -55,6 +61,10 @@ export default function MyProfile() {
             <ShieldCheck size={16} aria-hidden="true" />
             Privacy
           </Link>
+          <button type="button" className="btn btn-secondary" onClick={handleSignOut}>
+            <LogOut size={16} aria-hidden="true" />
+            Log out
+          </button>
         </div>
       </div>
 
@@ -72,6 +82,34 @@ export default function MyProfile() {
           </p>
         </Alert>
       ) : null}
+
+      <section className="card profile-completion" aria-labelledby="profile-completion-heading">
+        <div className="profile-completion-heading">
+          <h2 id="profile-completion-heading">Profile completion</h2>
+          <strong>{profile.completion.percentage}%</strong>
+        </div>
+        <progress
+          className="profile-completion-progress"
+          max={100}
+          value={profile.completion.percentage}
+          aria-label={`Profile ${profile.completion.percentage}% complete`}
+        />
+        {profile.completion.nextSteps.length > 0 ? (
+          <>
+            <p className="muted">Suggested next steps</p>
+            <ul className="profile-completion-steps">
+              {profile.completion.nextSteps.slice(0, 3).map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ul>
+            <Link to="/profile/edit" className="btn btn-secondary">
+              Complete your profile
+            </Link>
+          </>
+        ) : (
+          <p className="muted">Your profile has all the details that help members connect with you.</p>
+        )}
+      </section>
 
       <div style={{ marginTop: '1.25rem' }}>
         <ProfileCard profile={profile} />

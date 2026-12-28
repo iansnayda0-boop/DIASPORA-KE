@@ -5,14 +5,24 @@ import { signPaths } from '../../utils/supabaseErrors.js';
 import type { AuthenticatedUser } from '../../types/auth.js';
 import * as repository from './community.repository.js';
 import {
+  triggerCommunityJoinRequested,
+  triggerCommunityMemberRemoved,
+  triggerCommunityOwnershipTransferred,
+  triggerCommunityRequestReviewed,
+  triggerCommunityUpdated,
+} from '../notifications/services/notificationTriggers.service.js';
+import {
   AVATAR_BUCKET,
   COVER_BUCKET,
   type Category,
   type CommunityDetails,
   type CommunityMemberView,
   type CommunityPage,
+  type CommunityAudience,
   type CommunityRow,
+  type CommunitySubcategory,
   type CommunitySummary,
+  type CommunityTag,
   type CommunityViewer,
   type MemberPage,
   type MemberRow,
@@ -55,6 +65,11 @@ function toSummary(
   avatarUrl: string | null,
   coverUrl: string | null,
   membership: MembershipRow | null,
+  taxonomy?: {
+    subcategories: Map<string, CommunitySubcategory[]>;
+    audiences: Map<string, CommunityAudience[]>;
+    tags: Map<string, CommunityTag[]>;
+  },
 ): CommunitySummary {
   return {
     id: row.id,
@@ -63,12 +78,18 @@ function toSummary(
     description: row.description,
     country: row.country,
     city: row.city,
+    countryCode: row.country_code,
     category: categoryOf(row.category, categories),
     visibility: row.visibility,
     joinPolicy: row.join_policy,
     avatarUrl,
     coverUrl,
     memberCount: Number(row.member_count),
+    audienceDescription: row.audience_description,
+    guidelines: row.guidelines,
+    subcategories: taxonomy?.subcategories.get(row.id) ?? [],
+    audiences: taxonomy?.audiences.get(row.id) ?? [],
+    tags: taxonomy?.tags.get(row.id) ?? [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     viewer: viewerFrom(membership),
@@ -154,9 +175,10 @@ export async function listCommunities(
   ]);
 
   const ids = page.rows.map((row) => row.id);
-  const [memberships, images] = await Promise.all([
+  const [memberships, images, taxonomy] = await Promise.all([
     repository.readMyMembershipsFor(client, viewer.id, ids),
     signCommunityImages(client, page.rows),
+    repository.readCommunityTaxonomy(client, ids),
   ]);
   const membershipByCommunity = new Map(memberships.map((row) => [row.community_id, row]));
 
@@ -167,6 +189,7 @@ export async function listCommunities(
       row.avatar_path ? (images.avatars.get(row.avatar_path) ?? null) : null,
       row.cover_path ? (images.covers.get(row.cover_path) ?? null) : null,
       membershipByCommunity.get(row.id) ?? null,
+      taxonomy,
     ),
   );
 
@@ -188,12 +211,15 @@ export async function getCommunity(
   const client = createUserClient(viewer.accessToken);
   const row = await requireCommunity(client, communityId);
 
-  const [categories, membership] = await Promise.all([
+  const [categories, membership, taxonomy] = await Promise.all([
     loadCategories(client),
     repository.readMembership(client, communityId, viewer.id),
+    repository.readCommunityTaxonomy(client, [communityId]),
   ]);
 
   const viewerState = viewerFrom(membership);
+  const hasInvitation = await repository.readInvitationStatus(client, communityId, viewer.id);
+  viewerState.hasInvitation = hasInvitation;
   const memberListVisible = row.visibility === 'PUBLIC' || viewerState.isMember;
 
   const [images, memberRows, counts] = await Promise.all([
@@ -219,7 +245,9 @@ export async function getCommunity(
     row.avatar_path ? (images.avatars.get(row.avatar_path) ?? null) : null,
     row.cover_path ? (images.covers.get(row.cover_path) ?? null) : null,
     membership,
+    taxonomy,
   );
+  summary.viewer.hasInvitation = hasInvitation;
 
   return {
     ...summary,
@@ -283,9 +311,10 @@ export async function listMyCommunities(viewer: AuthenticatedUser): Promise<MyCo
   const memberships = await repository.listMyMemberships(client, viewer.id);
   const communityIds = [...new Set(memberships.map((row) => row.community_id))];
 
-  const [rows, categories] = await Promise.all([
+  const [rows, categories, taxonomy] = await Promise.all([
     repository.readCommunitiesByIds(client, communityIds),
     loadCategories(client),
+    repository.readCommunityTaxonomy(client, communityIds),
   ]);
   const images = await signCommunityImages(client, rows);
   const rowById = new Map(rows.map((row) => [row.id, row]));
@@ -306,6 +335,7 @@ export async function listMyCommunities(viewer: AuthenticatedUser): Promise<MyCo
         row.avatar_path ? (images.avatars.get(row.avatar_path) ?? null) : null,
         row.cover_path ? (images.covers.get(row.cover_path) ?? null) : null,
         membership,
+        taxonomy,
       ),
     });
   }
@@ -322,7 +352,28 @@ export async function listMyCommunities(viewer: AuthenticatedUser): Promise<MyCo
 }
 
 export async function listCategories(viewer: AuthenticatedUser): Promise<Category[]> {
-  return repository.readCategories(createUserClient(viewer.accessToken));
+  const client = createUserClient(viewer.accessToken);
+  const [categories, subcategories] = await Promise.all([
+    repository.readCategories(client, true),
+    repository.readSubcategories(client, true),
+  ]);
+  const idToSlug = new Map(categories.map((category) => [category.id as string, category.slug]));
+  const grouped = new Map<string, CommunitySubcategory[]>();
+  for (const subcategory of subcategories) {
+    const slug = idToSlug.get(subcategory.categoryId);
+    if (!slug) continue;
+    const list = grouped.get(slug) ?? [];
+    list.push(subcategory);
+    grouped.set(slug, list);
+  }
+  return categories.map((category) => ({
+    ...category,
+    subcategories: grouped.get(category.slug) ?? [],
+  }));
+}
+
+export async function listAudiences(viewer: AuthenticatedUser) {
+  return repository.readAudiences(createUserClient(viewer.accessToken), true);
 }
 
 export async function listCountries(viewer: AuthenticatedUser) {
@@ -340,11 +391,35 @@ export async function createCommunity(
   input: CreateCommunityInput,
 ): Promise<CommunitySummary> {
   const client = createUserClient(viewer.accessToken);
-  const row = await repository.createCommunity(client, input);
-  const categories = await loadCategories(client);
-  const membership = await repository.readMembership(client, row.id, viewer.id);
+  const row = await repository.createCommunity(client, {
+    name: input.name,
+    description: input.description,
+    country: input.isGlobal ? null : input.country ?? null,
+    countryCode: input.isGlobal ? null : input.countryCode ?? null,
+    city: input.isGlobal ? null : input.city ?? null,
+    category: input.category,
+    visibility: input.visibility,
+    joinPolicy: input.joinPolicy,
+    audienceDescription: input.audienceDescription,
+    guidelines: input.guidelines,
+    subcategoryIds: input.subcategoryIds,
+    audienceIds: input.audienceIds,
+    tags: input.tags,
+  });
+  const [categories, membership, taxonomy] = await Promise.all([
+    loadCategories(client),
+    repository.readMembership(client, row.id, viewer.id),
+    repository.readCommunityTaxonomy(client, [row.id]),
+  ]);
 
-  return toSummary(row, categories, null, null, membership);
+  return toSummary(
+    row,
+    categories,
+    null,
+    null,
+    membership,
+    taxonomy,
+  );
 }
 
 export async function updateCommunity(
@@ -353,7 +428,7 @@ export async function updateCommunity(
   input: UpdateCommunityInput,
 ): Promise<CommunitySummary> {
   const client = createUserClient(viewer.accessToken);
-  await requireCommunity(client, communityId);
+  const current = await requireCommunity(client, communityId);
 
   const membership = await repository.readMembership(client, communityId, viewer.id);
   if (!viewerFrom(membership).canManage) {
@@ -363,23 +438,76 @@ export async function updateCommunity(
   const patch: Record<string, unknown> = {};
   if (input.name !== undefined) patch.name = input.name;
   if (input.description !== undefined) patch.description = input.description;
+  if (input.isGlobal === true) {
+    patch.country = null;
+    patch.city = null;
+    patch.country_code = null;
+  }
   if (input.country !== undefined) patch.country = input.country;
+  if (input.countryCode !== undefined) patch.country_code = input.countryCode;
   if (input.city !== undefined) patch.city = input.city;
   if (input.category !== undefined) patch.category = input.category;
   if (input.visibility !== undefined) patch.visibility = input.visibility;
   if (input.joinPolicy !== undefined) patch.join_policy = input.joinPolicy;
+  if (input.audienceDescription !== undefined) patch.audience_description = input.audienceDescription;
+  if (input.guidelines !== undefined) patch.guidelines = input.guidelines;
 
-  const updated = await repository.updateCommunity(client, communityId, patch);
-  if (!updated) throw AppError.forbidden('Only the owner and organisers can change this community');
+  let updated = current;
+  if (Object.keys(patch).length > 0) {
+    const result = await repository.updateCommunity(client, communityId, patch);
+    if (!result) throw AppError.forbidden('Only the owner and organisers can change this community');
+    updated = result;
+  }
 
-  const categories = await loadCategories(client);
-  const images = await signCommunityImages(client, [updated]);
+  const taxonomyUpdate =
+    input.category !== undefined ||
+    input.subcategoryIds !== undefined ||
+    input.audienceIds !== undefined ||
+    input.tags !== undefined;
+
+  if (taxonomyUpdate) {
+    const existing = await repository.readCommunityTaxonomy(client, [communityId]);
+    const existingSubcategoryIds = (existing.subcategories.get(communityId) ?? []).map((item) => item.id);
+    const existingAudienceIds = (existing.audiences.get(communityId) ?? []).map((item) => item.id);
+    const existingTagSlugs = (existing.tags.get(communityId) ?? []).map((item) => item.slug);
+    const resolvedCategory = input.category ?? current.category;
+    const resolvedSubcategoryIds =
+      input.subcategoryIds !== undefined
+        ? input.subcategoryIds
+        : input.category !== undefined
+          ? []
+          : existingSubcategoryIds;
+    const resolvedAudienceIds =
+      input.audienceIds !== undefined ? input.audienceIds : existingAudienceIds;
+    const resolvedTags = input.tags !== undefined ? input.tags : existingTagSlugs;
+    await repository.updateCommunityTaxonomy(client, communityId, {
+      category: resolvedCategory,
+      subcategoryIds: resolvedSubcategoryIds,
+      audienceIds: resolvedAudienceIds,
+      tags: resolvedTags,
+    });
+  }
+
+  if (Object.keys(patch).length > 0 || taxonomyUpdate) {
+    await triggerCommunityUpdated({
+      communityId,
+      actorId: viewer.id,
+      updatedAt: updated.updated_at,
+    });
+  }
+
+  const [categories, images, taxonomy] = await Promise.all([
+    loadCategories(client),
+    signCommunityImages(client, [updated]),
+    repository.readCommunityTaxonomy(client, [communityId]),
+  ]);
   return toSummary(
     updated,
     categories,
     updated.avatar_path ? (images.avatars.get(updated.avatar_path) ?? null) : null,
     updated.cover_path ? (images.covers.get(updated.cover_path) ?? null) : null,
     membership,
+    taxonomy,
   );
 }
 
@@ -462,8 +590,16 @@ export async function joinCommunity(
   communityId: string,
 ): Promise<CommunityDetails> {
   const client = createUserClient(viewer.accessToken);
-  await repository.joinCommunity(client, communityId);
-  return getCommunity(viewer, communityId);
+  const membership = await repository.joinCommunity(client, communityId);
+  const details = await getCommunity(viewer, communityId);
+  if (membership.status === 'PENDING') {
+    await triggerCommunityJoinRequested({
+      communityId,
+      membershipId: membership.id,
+      requesterId: viewer.id,
+    });
+  }
+  return details;
 }
 
 export async function cancelRequest(
@@ -492,6 +628,12 @@ export async function reviewRequest(
 ): Promise<{ membershipId: string; status: string }> {
   const client = createUserClient(viewer.accessToken);
   const updated = await repository.reviewMembership(client, communityId, membershipId, decision);
+  await triggerCommunityRequestReviewed({
+    communityId,
+    membershipId: updated.id,
+    userId: updated.user_id,
+    decision,
+  });
   return { membershipId: updated.id, status: updated.status };
 }
 
@@ -513,6 +655,11 @@ export async function removeMember(
 ): Promise<{ membershipId: string; status: string }> {
   const client = createUserClient(viewer.accessToken);
   const updated = await repository.removeMember(client, communityId, membershipId);
+  await triggerCommunityMemberRemoved({
+    communityId,
+    membershipId: updated.id,
+    userId: updated.user_id,
+  });
   return { membershipId: updated.id, status: updated.status };
 }
 
@@ -523,5 +670,10 @@ export async function transferOwnership(
 ): Promise<CommunityDetails> {
   const client = createUserClient(viewer.accessToken);
   await repository.transferOwnership(client, communityId, newOwnerUserId);
+  await triggerCommunityOwnershipTransferred({
+    communityId,
+    newOwnerId: newOwnerUserId,
+    transferredAt: new Date().toISOString(),
+  });
   return getCommunity(viewer, communityId);
 }

@@ -16,7 +16,14 @@ export interface AuthenticatedUser {
   id: string;
   email: string | null;
   emailVerified: boolean;
-  /** Null when the role could not be loaded. Deny access in that case. */
+  /** Compatibility projection for modules that have not migrated to permissions. */
   role: AppRole | null;
+  /** Canonical database-backed role slug. Null means authorization could not be loaded. */
+  rbacRole: string | null;
+  rbacRoleName: string | null;
+  /** Resolved on every request; never taken from user metadata or client input. */
+  permissions: string[];
+  accountStatus: 'ACTIVE' | 'SUSPENDED' | 'UNKNOWN';
+  accountRestriction: { reason: string; expiresAt: string | null } | null;
   accessToken: string;
 }

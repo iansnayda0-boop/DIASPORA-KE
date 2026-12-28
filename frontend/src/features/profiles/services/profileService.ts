@@ -86,7 +86,18 @@ export async function uploadAvatar(userId: string, file: File): Promise<OwnProfi
     });
   } catch (caught) {
     // The profile was not updated, so remove the file we just uploaded.
-    await supabase.storage.from(AVATAR_BUCKET).remove([path]);
+    try {
+      const { error: cleanupError } = await supabase.storage.from(AVATAR_BUCKET).remove([path]);
+      if (cleanupError) {
+        console.error('[profiles] could not remove rejected avatar upload', {
+          message: cleanupError.message,
+        });
+      }
+    } catch (cleanupError) {
+      console.error('[profiles] could not remove rejected avatar upload', {
+        message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+      });
+    }
     throw caught;
   }
 }

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Briefcase, CalendarDays, MapPin, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Briefcase, CalendarDays, Flag, MapPin, MessageSquare, ShieldBan, ShieldCheck } from 'lucide-react';
 import Alert from '../../../components/feedback/Alert';
 import LoadingScreen from '../../../components/feedback/LoadingScreen';
 import ProfileAvatar from '../../profiles/components/ProfileAvatar';
 import { formatMonthYear } from '../../../utils/formatDate';
 import { getPersonProfile } from '../services/discoveryService';
 import type { PersonProfile } from '../types';
+import BlockUserDialog from '../../safety/components/BlockUserDialog';
+import ReportDialog from '../../safety/components/ReportDialog';
+import { startConversation } from '../../messaging/services/messagingService';
+import '../../../styles/phase6.css';
 import '../../../styles/discovery.css';
 
 export default function PublicProfile() {
@@ -15,6 +19,12 @@ export default function PublicProfile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,6 +109,40 @@ export default function PublicProfile() {
             </div>
           </div>
 
+          {actionError && <Alert variant="error">{actionError}</Alert>}
+          {blocked ? (
+            <Alert variant="info">You blocked this member. Unblock them on the Blocked members page.</Alert>
+          ) : (
+            <div className="phase6-head-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={starting}
+                onClick={async () => {
+                  setStarting(true);
+                  setActionError(null);
+                  try {
+                    const conversation = await startConversation(profile.userId);
+                    navigate(`/messages/${conversation.id}`);
+                  } catch (caught) {
+                    setActionError(caught instanceof Error ? caught.message : 'A conversation could not be started.');
+                  } finally {
+                    setStarting(false);
+                  }
+                }}
+              >
+                <MessageSquare size={16} aria-hidden="true" />
+                {starting ? 'Opening…' : 'Send a message'}
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setBlockOpen(true)}>
+                <ShieldBan size={16} aria-hidden="true" /> Block
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setReportOpen(true)}>
+                <Flag size={16} aria-hidden="true" /> Report
+              </button>
+            </div>
+          )}
+
           {profile.profileVisibility === 'MEMBERS' ? (
             <p className="visibility-note">
               <ShieldCheck size={15} aria-hidden="true" />
@@ -162,6 +206,22 @@ export default function PublicProfile() {
           <p>{error}</p>
         </Alert>
       ) : null}
+          {blockOpen && (
+        <BlockUserDialog
+          userId={profile.userId}
+          displayName={name}
+          onClose={() => setBlockOpen(false)}
+          onBlocked={() => setBlocked(true)}
+        />
+      )}
+      {reportOpen && (
+        <ReportDialog
+          targetType="USER"
+          targetId={profile.userId}
+          targetLabel={name}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </>
   );
 }

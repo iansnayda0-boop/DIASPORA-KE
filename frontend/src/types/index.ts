@@ -13,6 +13,11 @@ export interface Interest {
   name: string;
 }
 
+export interface ProfileCompletion {
+  percentage: number;
+  nextSteps: string[];
+}
+
 /** Full profile. Returned only to its owner. */
 export interface OwnProfile {
   userId: string;
@@ -26,6 +31,7 @@ export interface OwnProfile {
   profileVisibility: ProfileVisibility;
   discoverable: boolean;
   interests: Interest[];
+  completion: ProfileCompletion;
   createdAt: string;
   updatedAt: string;
 }
@@ -65,6 +71,11 @@ export interface AuthUserView {
   email: string | null;
   emailVerified: boolean;
   role: AppRole | null;
+  roleSlug: string | null;
+  roleName: string | null;
+  permissions: string[];
+  accountStatus: 'ACTIVE' | 'SUSPENDED' | 'UNKNOWN';
+  restriction: { reason: string; expiresAt: string | null } | null;
 }
 
 export interface AuthProfileSummary {

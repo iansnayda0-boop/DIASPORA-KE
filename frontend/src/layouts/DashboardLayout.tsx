@@ -1,21 +1,16 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Globe2, LogOut } from 'lucide-react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Globe2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ProfileAvatar from '../features/profiles/components/ProfileAvatar';
+import NotificationBell from '../features/notifications/components/NotificationBell';
 import '../styles/dashboard.css';
 
 /** Shell for signed-in pages. */
 export default function DashboardLayout() {
-  const { me, profile, user, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { me, profile, user } = useAuth();
 
   const displayName = profile?.fullName ?? me?.profile.fullName ?? user?.email ?? 'Member';
   const avatarUrl = profile?.avatarUrl ?? null;
-
-  async function handleSignOut() {
-    await signOut();
-    navigate('/login', { replace: true });
-  }
 
   return (
     <>
@@ -50,6 +45,9 @@ export default function DashboardLayout() {
                 <NavLink to="/communities/me">My communities</NavLink>
               </li>
               <li>
+                <NavLink to="/messages">Messages</NavLink>
+              </li>
+              <li>
                 <NavLink to="/profile" end>
                   My profile
                 </NavLink>
@@ -57,16 +55,66 @@ export default function DashboardLayout() {
               <li>
                 <NavLink to="/settings">Privacy</NavLink>
               </li>
+              <li>
+                <NavLink to="/blocked">Blocked members</NavLink>
+              </li>
+              <li>
+                <NavLink to="/reports">My reports</NavLink>
+              </li>
+              <li>
+                <NavLink to="/notifications">Notifications</NavLink>
+              </li>
+              {me?.user.permissions.includes('reports.view') ? (
+                <li>
+                  <NavLink to="/moderation" end>
+                    Moderation
+                  </NavLink>
+                </li>
+              ) : null}
+              {me?.user.permissions.includes('users.view') ? (
+                <li>
+                  <NavLink to="/admin" end>
+                    Administration
+                  </NavLink>
+                </li>
+              ) : null}
+              {me?.user.permissions.includes('users.view') ? (
+                <li>
+                  <NavLink to="/admin/users">Users</NavLink>
+                </li>
+              ) : null}
+              {me?.user.permissions.includes('users.verify') ? (
+                <li>
+                  <NavLink to="/admin/verifications">Verification</NavLink>
+                </li>
+              ) : null}
+              {me?.user.permissions.includes('roles.view') ? (
+                <li>
+                  <NavLink to="/admin/roles">Roles</NavLink>
+                </li>
+              ) : null}
+              {me?.user.permissions.includes('roles.view') ? (
+                <li>
+                  <NavLink to="/admin/permissions">Permissions</NavLink>
+                </li>
+              ) : null}
+              {me?.user.permissions.includes('users.suspend') ? (
+                <li>
+                  <NavLink to="/admin/restrictions">Restrictions</NavLink>
+                </li>
+              ) : null}
+              {me?.user.permissions.includes('audit.view') ? (
+                <li>
+                  <NavLink to="/admin/audit">Audit log</NavLink>
+                </li>
+              ) : null}
             </ul>
           </nav>
 
           <div className="dashboard-user">
+            <NotificationBell />
             <ProfileAvatar url={avatarUrl} name={displayName} size="sm" />
             <span className="dashboard-user-name">{displayName}</span>
-            <button type="button" className="btn btn-secondary" onClick={handleSignOut}>
-              <LogOut size={16} aria-hidden="true" />
-              Log out
-            </button>
           </div>
         </div>
       </header>
