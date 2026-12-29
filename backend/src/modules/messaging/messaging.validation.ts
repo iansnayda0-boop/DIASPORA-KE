@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   CONVERSATION_PAGE_SIZE,
+  ATTACHMENT_ALLOWED_MIME,
+  ATTACHMENT_MAX_SIZE,
   MESSAGE_MAX_LENGTH,
   MESSAGE_PAGE_SIZE,
 } from './messaging.types.js';
@@ -22,6 +24,10 @@ export const messageParamsSchema = z.object({
   messageId: z.uuid('The message id is not valid'),
 });
 
+export const messageIdParamsSchema = z.object({
+  messageId: z.uuid('The message id is not valid'),
+});
+
 export const sendMessageSchema = z
   .object({
     content: z
@@ -29,6 +35,7 @@ export const sendMessageSchema = z
       .trim()
       .min(1, 'Write a message before you send')
       .max(MESSAGE_MAX_LENGTH, `A message can hold at most ${MESSAGE_MAX_LENGTH} characters`),
+    replyToMessageId: z.uuid().optional(),
   })
   .strict();
 
@@ -48,3 +55,55 @@ export const messageListQuerySchema = z.object({
 });
 
 export type MessageListQuery = z.infer<typeof messageListQuerySchema>;
+
+export const verifiedMembersQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  country: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(80).optional(),
+  profession: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type VerifiedMembersQuery = z.infer<typeof verifiedMembersQuerySchema>;
+
+export const updatePrivacySchema = z
+  .object({
+    whoCanMessage: z.enum(['ALL_ELIGIBLE', 'VERIFIED_ONLY', 'CONNECTIONS_ONLY', 'NOBODY']).optional(),
+    showOnlineStatus: z.boolean().optional(),
+    showLastSeen: z.boolean().optional(),
+    enableReadReceipts: z.boolean().optional(),
+    allowAttachments: z.boolean().optional(),
+    allowMessageNotifications: z.boolean().optional(),
+  })
+  .strict();
+
+export type UpdatePrivacyInput = z.infer<typeof updatePrivacySchema>;
+
+export const editMessageSchema = z
+  .object({
+    content: z
+      .string()
+      .trim()
+      .min(1, 'Write a message before you send')
+      .max(MESSAGE_MAX_LENGTH, `A message can hold at most ${MESSAGE_MAX_LENGTH} characters`),
+  })
+  .strict();
+
+export type EditMessageInput = z.infer<typeof editMessageSchema>;
+
+export const addAttachmentSchema = z
+  .object({
+    storagePath: z.string().regex(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      'The attachment path is not valid',
+    ),
+    originalFilename: z.string().trim().min(1).max(255),
+    mimeType: z.enum(ATTACHMENT_ALLOWED_MIME),
+    fileSize: z.number().int().min(1).max(ATTACHMENT_MAX_SIZE),
+    caption: z.string().trim().max(500).optional(),
+    replyToMessageId: z.uuid().optional(),
+  })
+  .strict();
+
+export type AddAttachmentInput = z.infer<typeof addAttachmentSchema>;

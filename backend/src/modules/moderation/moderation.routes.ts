@@ -7,6 +7,8 @@ import {
   assignReportSchema,
   moderationActionSchema,
   moderationActionsQuerySchema,
+  moderationEventParamsSchema,
+  moderationEventVisibilitySchema,
   moderationNoteSchema,
   moderationQueueQuerySchema,
   reportIdSchema,
@@ -19,8 +21,10 @@ import {
   assignReport,
   getReport,
   getStats,
+  hideEvent,
   listReports,
   performAction,
+  restoreEvent,
   revokeRestriction,
   setStatus,
 } from './moderation.controller.js';
@@ -63,6 +67,23 @@ moderationRouter.post(
   validateParams(reportIdSchema),
   validateBody(moderationNoteSchema),
   addNote,
+);
+
+moderationRouter.post(
+  '/events/:id/hide',
+  requireVerifiedEmail(),
+  requireActiveAccount(),
+  validateParams(moderationEventParamsSchema),
+  validateBody(moderationEventVisibilitySchema),
+  hideEvent,
+);
+moderationRouter.post(
+  '/events/:id/restore',
+  requireVerifiedEmail(),
+  requireActiveAccount(),
+  validateParams(moderationEventParamsSchema),
+  validateBody(moderationEventVisibilitySchema),
+  restoreEvent,
 );
 
 moderationRouter.get('/stats', getStats);

@@ -70,24 +70,42 @@ export async function listEvents(
   if (options.availableOnly) query = query.eq('is_full', false);
 
   if (options.term) {
+    // Search by event text, category slug and organiser name/username.
     const like = `%${options.term}%`;
-    query = query.or(
-      [
-        `title.ilike.${like}`,
-        `description.ilike.${like}`,
-        `city.ilike.${like}`,
-        `country.ilike.${like}`,
-        `venue_name.ilike.${like}`,
-      ].join(','),
+    const { data: organizerMatches } = await client
+      .from('profiles')
+      .select('user_id')
+      .or(`full_name.ilike.${like},username.ilike.${like}`)
+      .limit(50);
+    const organizerIds = ((organizerMatches ?? []) as { user_id: string }[]).map(
+      (row) => row.user_id,
     );
+    const parts = [
+      `title.ilike.${like}`,
+      `description.ilike.${like}`,
+      `city.ilike.${like}`,
+      `country.ilike.${like}`,
+      `venue_name.ilike.${like}`,
+      `category.ilike.${like}`,
+    ];
+    if (organizerIds.length > 0) {
+      parts.push(`organizer_id.in.(${organizerIds.join(',')})`);
+    }
+    query = query.or(parts.join(','));
   }
 
   switch (options.sort) {
     case 'recent':
-      query = query.order('created_at', { ascending: false });
+      query = query.order('created_at', { ascending: false }).order('start_at', { ascending: true });
       break;
     case 'dateDesc':
       query = query.order('start_at', { ascending: false });
+      break;
+    case 'popular':
+      query = query.order('attendee_count', { ascending: false }).order('start_at', { ascending: true });
+      break;
+    case 'featured':
+      query = query.order('is_featured', { ascending: false }).order('start_at', { ascending: true });
       break;
     default:
       query = query.order('start_at', { ascending: true });
@@ -98,6 +116,51 @@ export async function listEvents(
   if (error) throw eventError(error, 'The event list could not be loaded');
 
   return { rows: (data ?? []) as unknown as EventRow[], total: count ?? 0 };
+}
+
+export async function readSavedEventIds(
+  client: SupabaseClient,
+  userId: string,
+  eventIds: string[],
+): Promise<string[]> {
+  if (eventIds.length === 0) return [];
+  const { data, error } = await client
+    .from('event_saved_items')
+    .select('event_id')
+    .eq('user_id', userId)
+    .in('event_id', eventIds);
+  if (error) {
+    console.error('[events] saved items could not be loaded', { code: error.code });
+    return [];
+  }
+  return ((data ?? []) as { event_id: string }[]).map((row) => row.event_id);
+}
+
+export async function saveEvent(
+  client: SupabaseClient,
+  userId: string,
+  eventId: string,
+): Promise<void> {
+  const { error } = await client
+    .from('event_saved_items')
+    .upsert({ user_id: userId, event_id: eventId }, {
+      onConflict: 'user_id,event_id',
+      ignoreDuplicates: true,
+    });
+  if (error) throw eventError(error, 'The event could not be saved');
+}
+
+export async function unsaveEvent(
+  client: SupabaseClient,
+  userId: string,
+  eventId: string,
+): Promise<void> {
+  const { error } = await client
+    .from('event_saved_items')
+    .delete()
+    .eq('user_id', userId)
+    .eq('event_id', eventId);
+  if (error) throw eventError(error, 'The event could not be saved');
 }
 
 export async function readEvent(
@@ -141,6 +204,7 @@ export async function readCategories(client: SupabaseClient): Promise<EventCateg
   const { data, error } = await client
     .from('event_categories')
     .select('slug, name')
+    .eq('is_active', true)
     .order('sort_order');
   if (error) throw eventError(error, 'The event categories could not be loaded');
   return (data ?? []) as EventCategory[];
@@ -295,6 +359,8 @@ export async function createEvent(
       p_joining_instructions: input.joiningInstructions ?? null,
       p_maximum_capacity: input.maximumCapacity ?? null,
       p_registration_deadline: input.registrationDeadline ?? null,
+      p_registration_requires_approval: input.registrationRequiresApproval ?? false,
+      p_waitlist_enabled: input.waitlistEnabled ?? true,
     },
     'The event could not be created',
   );
@@ -330,6 +396,47 @@ export async function cancelRsvp(client: SupabaseClient, eventId: string): Promi
     'cancel_rsvp',
     { p_event: eventId },
     'Your RSVP could not be cancelled',
+  );
+}
+
+export async function reviewRegistration(
+  client: SupabaseClient,
+  eventId: string,
+  userId: string,
+  decision: 'APPROVE' | 'REJECT',
+): Promise<AttendeeRow> {
+  return callRpc<AttendeeRow>(
+    client,
+    'review_event_registration',
+    { p_event: eventId, p_user: userId, p_decision: decision },
+    'The registration could not be reviewed',
+  );
+}
+
+export async function listAnnouncements(
+  client: SupabaseClient,
+  eventId: string,
+): Promise<{ id: string; event_id: string; author_id: string; title: string; body: string; created_at: string }[]> {
+  const { data, error } = await client
+    .from('event_announcements')
+    .select('id, event_id, author_id, title, body, created_at')
+    .eq('event_id', eventId)
+    .order('created_at', { ascending: false });
+  if (error) throw eventError(error, 'The announcements could not be loaded');
+  return (data ?? []) as { id: string; event_id: string; author_id: string; title: string; body: string; created_at: string }[];
+}
+
+export async function createAnnouncement(
+  client: SupabaseClient,
+  eventId: string,
+  title: string,
+  body: string,
+): Promise<{ id: string; event_id: string; author_id: string; title: string; body: string; created_at: string }> {
+  return callRpc(
+    client,
+    'create_event_announcement',
+    { p_event: eventId, p_title: title, p_body: body },
+    'The announcement could not be created',
   );
 }
 

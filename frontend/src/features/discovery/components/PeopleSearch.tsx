@@ -7,13 +7,21 @@ interface Props {
   onSearch: (term: string) => void;
 }
 
-/** A form, not a live filter, so one request is sent when the member asks. */
+/** Debounced search: one request after the member stops typing for 400 ms. */
 export default function PeopleSearch({ initialValue = '', onSearch }: Props) {
   const [term, setTerm] = useState(initialValue);
 
   useEffect(() => {
     setTerm(initialValue);
   }, [initialValue]);
+
+  useEffect(() => {
+    const trimmed = term.trim();
+    if (trimmed === (initialValue ?? '').trim()) return;
+    const timer = window.setTimeout(() => onSearch(trimmed), 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term]);
 
   return (
     <form
@@ -25,7 +33,7 @@ export default function PeopleSearch({ initialValue = '', onSearch }: Props) {
       }}
     >
       <label className="visually-hidden" htmlFor="people-search-input">
-        Search members by name, username, city or occupation
+        Search members by name, username, country, city, profession, skills or interests
       </label>
       <Search size={17} aria-hidden="true" className="people-search-icon" />
       <input
@@ -34,7 +42,7 @@ export default function PeopleSearch({ initialValue = '', onSearch }: Props) {
         type="search"
         value={term}
         maxLength={80}
-        placeholder="Search by name, username, city or occupation"
+        placeholder="Search by name, username, country, city, profession, skills or interests"
         onChange={(event) => setTerm(event.target.value)}
       />
       <button type="submit" className="btn btn-primary">

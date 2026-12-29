@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Check, Trash2 } from 'lucide-react';
+import { Check, Mail, Trash2 } from 'lucide-react';
 import { categoryLabel, formatRelativeTime, isSafeAppPath } from '../notificationUtils';
 import type { NotificationItem } from '../types/notification.types';
 
@@ -8,10 +8,11 @@ interface Props {
   compact?: boolean;
   busy?: boolean;
   onMarkRead: (id: string) => void | Promise<void>;
+  onMarkUnread?: (id: string) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
 }
 
-export default function NotificationCard({ notification, compact = false, busy = false, onMarkRead, onDelete }: Props) {
+export default function NotificationCard({ notification, compact = false, busy = false, onMarkRead, onMarkUnread, onDelete }: Props) {
   const link = isSafeAppPath(notification.linkPath) ? notification.linkPath : null;
 
   const content = (
@@ -57,6 +58,17 @@ export default function NotificationCard({ notification, compact = false, busy =
             onClick={() => void onMarkRead(notification.id)}
           >
             <Check size={16} aria-hidden="true" />
+          </button>
+        ) : onMarkUnread ? (
+          <button
+            type="button"
+            className="notification-icon-button"
+            aria-label={`Mark "${notification.title}" as unread`}
+            title="Mark as unread"
+            disabled={busy}
+            onClick={() => void onMarkUnread(notification.id)}
+          >
+            <Mail size={16} aria-hidden="true" />
           </button>
         ) : null}
         <button

@@ -88,18 +88,38 @@ export async function listSuggestions(
     result.rows.map((row) => row.avatar_path),
   );
 
-  const items = result.rows.map((row) => ({
-    userId: row.user_id,
-    displayName: row.full_name ?? row.username ?? DEFAULT_NAME,
-    username: row.username,
-    avatarUrl: row.avatar_path ? (avatars.get(row.avatar_path) ?? null) : null,
-    country: row.country,
-    city: row.city,
-    occupation: row.occupation,
-    score: Number(row.score),
-    sharedInterests: Number(row.shared_interests),
-    sharedCommunities: Number(row.shared_communities),
-  }));
+  const items = result.rows.map((row) => {
+    const sharedInterests = Number(row.shared_interests);
+    const sharedCommunities = Number(row.shared_communities);
+    const reasons: string[] = [];
+    if (sharedInterests > 0) {
+      reasons.push(
+        sharedInterests === 1
+          ? 'Because you share an interest'
+          : `Because you share ${sharedInterests} interests`,
+      );
+    }
+    if (sharedCommunities > 0) {
+      reasons.push(
+        sharedCommunities === 1
+          ? 'Because you share a community'
+          : `Because you share ${sharedCommunities} communities`,
+      );
+    }
+    return {
+      userId: row.user_id,
+      displayName: row.full_name ?? row.username ?? DEFAULT_NAME,
+      username: row.username,
+      avatarUrl: row.avatar_path ? (avatars.get(row.avatar_path) ?? null) : null,
+      country: row.country,
+      city: row.city,
+      occupation: row.occupation,
+      score: Number(row.score),
+      sharedInterests,
+      sharedCommunities,
+      reasons,
+    };
+  });
 
   return pageOf(items, query.page, query.limit, result.total);
 }

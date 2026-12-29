@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-export const MAX_INTERESTS = 8;
-
 export const profileFormSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter your full name').max(100),
   username: z.union([
@@ -19,7 +17,22 @@ export const profileFormSchema = z.object({
   cityOfResidence: z.string().trim().min(2, 'Enter your city').max(80),
   occupation: z.string().trim().max(100, 'Keep your occupation under 100 characters'),
   bio: z.string().trim().max(500, 'Keep your bio under 500 characters'),
-  interestIds: z.array(z.string()).max(MAX_INTERESTS, `Choose up to ${MAX_INTERESTS} interests`),
+  languages: z
+    .string()
+    .trim()
+    .max(240, 'Keep your language list under 240 characters')
+    .refine((value) => {
+      const items = value.split(',').map((item) => item.trim()).filter(Boolean);
+      return items.length <= 10 && items.every((item) => item.length <= 40);
+    }, 'Add up to 10 languages, separated by commas'),
+  skills: z
+    .string()
+    .trim()
+    .max(500, 'Keep your skills list under 500 characters')
+    .refine((value) => {
+      const items = value.split(',').map((item) => item.trim()).filter(Boolean);
+      return items.length <= 20 && items.every((item) => item.length <= 50);
+    }, 'Add up to 20 skills, separated by commas'),
 });
 
 export type ProfileFormValues = z.infer<typeof profileFormSchema>;

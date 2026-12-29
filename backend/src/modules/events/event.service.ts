@@ -5,8 +5,12 @@ import { mapPhaseError, signPaths } from '../../utils/supabaseErrors.js';
 import type { AuthenticatedUser } from '../../types/auth.js';
 import * as repository from './event.repository.js';
 import {
+  triggerEventAnnouncement,
   triggerEventCancelled,
   triggerEventCreated,
+  triggerEventRegistrationPending,
+  triggerEventRegistrationReviewed,
+  triggerEventRegistrationWaitlisted,
   triggerEventRsvpCancelled,
   triggerEventRsvpConfirmed,
   triggerEventUpdated,
@@ -16,6 +20,7 @@ import {
   POSTER_BUCKET,
   type AttendeePage,
   type AttendeeRow,
+  type EventAnnouncement,
   type EventCategory,
   type EventCommunityRef,
   type EventPage,
@@ -23,6 +28,7 @@ import {
   type EventRow,
   type EventSummary,
   type EventViewer,
+  type EventRegistrationStatus,
   type MyEventsView,
   type RsvpStatus,
 } from './event.types.js';
@@ -30,6 +36,7 @@ import {
   eventShapeProblems,
   type AttendeesQuery,
   type CreateEventInput,
+  type EventAnnouncementInput,
   type EventImageInput,
   type EventQuery,
   type UpdateEventInput,
@@ -51,7 +58,8 @@ interface BuildContext {
   avatars: Map<string, string>;
   posters: Map<string, string>;
   covers: Map<string, string>;
-  rsvps: Map<string, RsvpStatus>;
+  rsvps: Map<string, { status: RsvpStatus; registrationStatus: EventRegistrationStatus }>;
+  saved: Set<string>;
 }
 
 function categoryOf(slug: string, categories: Map<string, EventCategory>): EventCategory {
@@ -94,12 +102,17 @@ async function loadContext(
     .filter((id): id is string => Boolean(id));
   const organizerIds = rows.map((row) => row.organizer_id);
 
-  const [categories, profiles, communities, roles, attendances] = await Promise.all([
+  const [categories, profiles, communities, roles, attendances, savedIds] = await Promise.all([
     repository.readCategories(client),
     repository.readProfiles(client, organizerIds),
     repository.readCommunities(client, communityIds),
     repository.readMyCommunityRoles(client, viewer.id, communityIds),
     repository.readMyAttendances(
+      client,
+      viewer.id,
+      rows.map((row) => row.id),
+    ),
+    repository.readSavedEventIds(
       client,
       viewer.id,
       rows.map((row) => row.id),
@@ -139,8 +152,15 @@ async function loadContext(
     posters,
     covers,
     rsvps: new Map(
-      attendances.map((attendance) => [attendance.event_id, attendance.status] as const),
+      attendances.map(
+        (attendance) =>
+          [
+            attendance.event_id,
+            { status: attendance.status, registrationStatus: attendance.registration_status },
+          ] as const,
+      ),
     ),
+    saved: new Set(savedIds),
   };
 }
 
@@ -166,11 +186,14 @@ function toSummary(row: EventRow, viewer: AuthenticatedUser, ctx: BuildContext):
         }
       : null;
 
+  const mine = ctx.rsvps.get(row.id);
   const viewerState: EventViewer = {
     isOrganizer: row.organizer_id === viewer.id,
     canManage: managed,
-    rsvpStatus: ctx.rsvps.get(row.id) ?? null,
+    rsvpStatus: mine && mine.registrationStatus === 'CONFIRMED' ? mine.status : null,
+    registrationStatus: mine?.registrationStatus ?? null,
     isFull: row.is_full,
+    isSaved: ctx.saved.has(row.id),
   };
 
   return {
@@ -194,6 +217,10 @@ function toSummary(row: EventRow, viewer: AuthenticatedUser, ctx: BuildContext):
     online: { platform: row.online_platform, meetingUrl: null, joiningInstructions: null },
     maximumCapacity: row.maximum_capacity,
     registrationDeadline: row.registration_deadline,
+    registrationRequiresApproval: row.registration_requires_approval,
+    waitlistEnabled: row.waitlist_enabled,
+    isFeatured: row.is_featured,
+    hiddenByModeration: row.hidden_by_moderation,
     attendeeCount: Number(row.attendee_count),
     posterUrl: row.poster_path ? (ctx.posters.get(row.poster_path) ?? null) : null,
     coverUrl: row.cover_path ? (ctx.covers.get(row.cover_path) ?? null) : null,
@@ -261,7 +288,7 @@ export async function getEvent(
   const ctx = await loadContext(client, viewer, [row]);
   const summary = toSummary(row, viewer, ctx);
 
-  if (summary.viewer.canManage || summary.viewer.rsvpStatus === 'GOING') {
+  if (summary.viewer.canManage || summary.viewer.registrationStatus === 'CONFIRMED') {
     const link = await repository.readMeetingLink(client, eventId);
     return {
       ...summary,
@@ -303,22 +330,33 @@ export async function listMyEvents(viewer: AuthenticatedUser): Promise<MyEventsV
     repository.readMyAttendances(client, viewer.id),
   ]);
 
-  const goingIds = attendances
-    .filter((attendance) => attendance.status === 'GOING')
-    .map((attendance) => attendance.event_id);
+  const idsFor = (status: EventRegistrationStatus) =>
+    attendances
+      .filter((attendance) => attendance.registration_status === status)
+      .map((attendance) => attendance.event_id);
 
-  const attendingRows = await repository.readEventsByIds(client, goingIds);
+  const [confirmedRows, pendingRows, waitlistedRows] = await Promise.all([
+    repository.readEventsByIds(client, idsFor('CONFIRMED')),
+    repository.readEventsByIds(client, idsFor('PENDING')),
+    repository.readEventsByIds(client, idsFor('WAITLISTED')),
+  ]);
   const now = Date.now();
 
-  const allRows = [...organisingPage.rows, ...cancelledPage.rows, ...attendingRows];
+  const allRows = [
+    ...organisingPage.rows,
+    ...cancelledPage.rows,
+    ...confirmedRows,
+    ...pendingRows,
+    ...waitlistedRows,
+  ];
   const ctx = await loadContext(client, viewer, allRows);
 
-  const attending = attendingRows
+  const attending = confirmedRows
     .filter((row) => Date.parse(row.end_at) >= now)
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
     .map((row) => toSummary(row, viewer, ctx));
 
-  const past = attendingRows
+  const past = confirmedRows
     .filter((row) => Date.parse(row.end_at) < now)
     .sort((a, b) => Date.parse(b.start_at) - Date.parse(a.start_at))
     .map((row) => toSummary(row, viewer, ctx));
@@ -326,6 +364,8 @@ export async function listMyEvents(viewer: AuthenticatedUser): Promise<MyEventsV
   return {
     organising: organisingPage.rows.map((row) => toSummary(row, viewer, ctx)),
     attending,
+    pending: pendingRows.map((row) => toSummary(row, viewer, ctx)),
+    waitlisted: waitlistedRows.map((row) => toSummary(row, viewer, ctx)),
     past,
     cancelled: cancelledPage.rows.map((row) => toSummary(row, viewer, ctx)),
   };
@@ -379,7 +419,10 @@ export async function listAttendees(
   }
 
   const rows = await repository.listAttendees(client, eventId, query.page, query.limit);
-  const filtered = query.status === 'ALL' ? rows : rows.filter((item) => item.status === query.status);
+  const filtered =
+    query.status === 'ALL'
+      ? rows
+      : rows.filter((item) => item.registration_status === query.status);
   const avatars = await signPaths(
     client,
     'profile-avatars',
@@ -395,7 +438,7 @@ export async function listAttendees(
       country: item.country,
       city: item.city,
       occupation: item.occupation,
-      status: item.status,
+      status: item.registration_status,
       rsvpAt: item.rsvp_at,
     })),
     page: query.page,
@@ -453,6 +496,8 @@ const PATCH_FIELDS: Record<string, keyof UpdateEventInput> = {
   joiningInstructions: 'joiningInstructions',
   maximumCapacity: 'maximumCapacity',
   registrationDeadline: 'registrationDeadline',
+  registrationRequiresApproval: 'registrationRequiresApproval',
+  waitlistEnabled: 'waitlistEnabled',
 };
 
 const MATERIAL_EVENT_COLUMNS = [
@@ -486,6 +531,8 @@ const COLUMN_NAMES: Record<string, string> = {
   joiningInstructions: 'joining_instructions',
   maximumCapacity: 'maximum_capacity',
   registrationDeadline: 'registration_deadline',
+  registrationRequiresApproval: 'registration_requires_approval',
+  waitlistEnabled: 'waitlist_enabled',
 };
 
 export async function updateEvent(
@@ -619,7 +666,7 @@ export async function rsvp(viewer: AuthenticatedUser, eventId: string): Promise<
   const client = createUserClient(viewer.accessToken);
   const attendee = await repository.rsvpEvent(client, eventId);
   const summary = await getEvent(viewer, eventId);
-  if (attendee.status === 'GOING') {
+  if (attendee.registration_status === 'CONFIRMED') {
     await triggerEventRsvpConfirmed({
       eventId,
       title: summary.title,
@@ -627,8 +674,120 @@ export async function rsvp(viewer: AuthenticatedUser, eventId: string): Promise<
       userId: viewer.id,
       rsvpAt: attendee.rsvp_at,
     });
+  } else if (attendee.registration_status === 'PENDING') {
+    await triggerEventRegistrationPending({
+      eventId,
+      title: summary.title,
+      userId: viewer.id,
+      rsvpAt: attendee.rsvp_at,
+    });
+  } else if (attendee.registration_status === 'WAITLISTED') {
+    await triggerEventRegistrationWaitlisted({
+      eventId,
+      title: summary.title,
+      userId: viewer.id,
+      rsvpAt: attendee.rsvp_at,
+    });
   }
   return summary;
+}
+
+export async function reviewRegistration(
+  viewer: AuthenticatedUser,
+  eventId: string,
+  userId: string,
+  decision: 'APPROVE' | 'REJECT',
+): Promise<AttendeeRow> {
+  const client = createUserClient(viewer.accessToken);
+  const row = await requireManager(client, viewer, eventId);
+  const attendee = await repository.reviewRegistration(client, eventId, userId, decision);
+  await triggerEventRegistrationReviewed({
+    eventId,
+    title: row.title,
+    userId,
+    decision: decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+    reviewedAt: attendee.updated_at,
+  });
+  return attendee;
+}
+
+export async function listAnnouncements(
+  viewer: AuthenticatedUser,
+  eventId: string,
+): Promise<EventAnnouncement[]> {
+  const client = createUserClient(viewer.accessToken);
+  const row = await repository.readEvent(client, eventId);
+  if (!row) throw AppError.notFound('That event was not found');
+
+  const ctx = await loadContext(client, viewer, [row]);
+  const visible =
+    isManagerOfRow(row, viewer.id, ctx) ||
+    ctx.rsvps.get(eventId)?.registrationStatus === 'CONFIRMED';
+  if (!visible) {
+    throw AppError.forbidden('Only the organiser and confirmed attendees can see announcements');
+  }
+
+  const announcements = await repository.listAnnouncements(client, eventId);
+  const profiles = await repository.readProfiles(client, [
+    ...new Set(announcements.map((item) => item.author_id)),
+  ]);
+  const avatars = await signPaths(
+    client,
+    'profile-avatars',
+    profiles.map((profile) => profile.avatar_path),
+  );
+  const byId = new Map(profiles.map((profile) => [profile.user_id, profile]));
+
+  return announcements.map((item) => {
+    const profile = byId.get(item.author_id);
+    return {
+      id: item.id,
+      eventId: item.event_id,
+      title: item.title,
+      body: item.body,
+      createdAt: item.created_at,
+      author: {
+        userId: item.author_id,
+        displayName: profile?.full_name ?? profile?.username ?? DEFAULT_NAME,
+        username: profile?.username ?? null,
+        avatarUrl:
+          profile?.avatar_path ? (avatars.get(profile.avatar_path) ?? null) : null,
+      },
+    };
+  });
+}
+
+export async function createAnnouncement(
+  viewer: AuthenticatedUser,
+  eventId: string,
+  input: EventAnnouncementInput,
+): Promise<EventAnnouncement> {
+  const client = createUserClient(viewer.accessToken);
+  const row = await requireManager(client, viewer, eventId);
+  const created = await repository.createAnnouncement(client, eventId, input.title, input.body);
+  await triggerEventAnnouncement({
+    eventId,
+    title: row.title,
+    announcementTitle: created.title,
+    actorId: viewer.id,
+    announcementId: created.id,
+  });
+  const [profile] = await repository.readProfiles(client, [viewer.id]);
+  const avatars = await signPaths(client, 'profile-avatars', [profile?.avatar_path]);
+  return {
+    id: created.id,
+    eventId: created.event_id,
+    title: created.title,
+    body: created.body,
+    createdAt: created.created_at,
+    author: {
+      userId: viewer.id,
+      displayName: profile?.full_name ?? profile?.username ?? DEFAULT_NAME,
+      username: profile?.username ?? null,
+      avatarUrl:
+        profile?.avatar_path ? (avatars.get(profile.avatar_path) ?? null) : null,
+    },
+  };
 }
 
 export async function cancelRsvp(
@@ -710,6 +869,19 @@ export async function removeEventImage(
   const previous = kind === 'poster' ? row.poster_path : row.cover_path;
   if (previous) await repository.removeStorageObject(client, bucket, previous);
 
+  return getEvent(viewer, eventId);
+}
+
+export async function setEventSaved(
+  viewer: AuthenticatedUser,
+  eventId: string,
+  saved: boolean,
+): Promise<EventSummary> {
+  const client = createUserClient(viewer.accessToken);
+  const row = await repository.readEvent(client, eventId);
+  if (!row) throw AppError.notFound('That event was not found');
+  if (saved) await repository.saveEvent(client, viewer.id, eventId);
+  else await repository.unsaveEvent(client, viewer.id, eventId);
   return getEvent(viewer, eventId);
 }
 

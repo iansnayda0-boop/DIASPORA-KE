@@ -3,6 +3,7 @@ import type { Interest } from '../../../types';
 import {
   PEOPLE_PAGE_SIZE,
   type CityFilterValue,
+  type DiscoverySections,
   type FilterValue,
   type PeopleFilters,
   type PeoplePage,
@@ -15,10 +16,17 @@ export function peopleQuery(filters: PeopleFilters, limit = PEOPLE_PAGE_SIZE): s
   if (filters.q) params.set('q', filters.q);
   if (filters.country) params.set('country', filters.country);
   if (filters.city) params.set('city', filters.city);
+  if (filters.profession) params.set('profession', filters.profession);
   if (filters.interests && filters.interests.length > 0) {
     params.set('interests', filters.interests.join(','));
     params.set('match', filters.match ?? 'any');
   }
+  if (filters.languages && filters.languages.length > 0) {
+    params.set('languages', filters.languages.join(','));
+  }
+  if (filters.verified) params.set('verified', filters.verified);
+  if (filters.community) params.set('community', filters.community);
+  if (filters.nearMe === 'true') params.set('nearMe', 'true');
   if (filters.sort) params.set('sort', filters.sort);
   params.set('page', String(filters.page ?? 1));
   params.set('limit', String(limit));
@@ -33,6 +41,10 @@ export function searchPeople(
     auth: true,
     signal,
   });
+}
+
+export function getDiscoverySections(signal?: AbortSignal): Promise<DiscoverySections> {
+  return apiRequest<DiscoverySections>('/discovery/sections', { auth: true, signal });
 }
 
 export function getPersonProfile(
@@ -53,4 +65,8 @@ export function listCities(country?: string, signal?: AbortSignal): Promise<City
 
 export function listInterestCatalogue(signal?: AbortSignal): Promise<Interest[]> {
   return apiRequest<Interest[]>('/discovery/interests', { auth: true, signal });
+}
+
+export function listLanguages(signal?: AbortSignal): Promise<string[]> {
+  return apiRequest<string[]>('/discovery/languages', { auth: true, signal });
 }

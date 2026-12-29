@@ -60,7 +60,7 @@ describe('notification templates', () => {
   it('uses existing destinations for event and account notifications', () => {
     const event = eventCancelled('Annual meetup', 'community-9');
     expect(event.linkPath).toBe('/communities/community-9');
-    expect(eventCancelled('Standalone', null).linkPath).toBe('/dashboard');
+    expect(eventCancelled('Standalone', null).linkPath).toBe('/events');
     expect(accountStatusChanged('SUSPENDED').linkPath).toBe('/account/restricted');
     expect(accountStatusChanged('ACTIVE').category).toBe('ACCOUNT');
   });

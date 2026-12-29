@@ -89,3 +89,15 @@ export function actionHistory(page = 1, signal?: AbortSignal): Promise<{
 }> {
   return apiRequest(`/moderation/actions?page=${page}&limit=20`, { auth: true, signal });
 }
+
+export function setEventHidden(
+  eventId: string,
+  hidden: boolean,
+  reason: string,
+): Promise<unknown> {
+  return apiRequest(`/moderation/events/${encodeURIComponent(eventId)}/${hidden ? 'hide' : 'restore'}`, {
+    method: 'POST',
+    body: { reason },
+    auth: true,
+  });
+}

@@ -40,9 +40,23 @@ export function markNotificationRead(id: string): Promise<NotificationItem> {
   });
 }
 
+export function markNotificationUnread(id: string): Promise<NotificationItem> {
+  return apiRequest<NotificationItem>(`/notifications/${encodeURIComponent(id)}/unread`, {
+    method: 'PATCH',
+    auth: true,
+  });
+}
+
 export function markAllNotificationsRead(): Promise<{ updated: number; unreadCount: number }> {
   return apiRequest<{ updated: number; unreadCount: number }>('/notifications/read-all', {
     method: 'PATCH',
+    auth: true,
+  });
+}
+
+export function clearAllNotifications(): Promise<{ cleared: number; unreadCount: number }> {
+  return apiRequest<{ cleared: number; unreadCount: number }>('/notifications/clear', {
+    method: 'DELETE',
     auth: true,
   });
 }

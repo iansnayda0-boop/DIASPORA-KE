@@ -1,16 +1,17 @@
 import { apiRequest } from '../../../services/api';
 import { requireSupabase, supabase } from '../../../services/supabase';
-
 import {
   EVENT_PAGE_SIZE,
   ATTENDEE_PAGE_SIZE,
   type AttendeePage,
   type CreateEventInput,
+  type EventAnnouncement,
   type EventCategory,
   type EventCityFilterValue,
   type EventFilterValue,
   type EventFilters,
   type EventPage,
+  type EventRegistrationStatus,
   type EventSummary,
   type MyEventsView,
   type UpdateEventInput,
@@ -70,7 +71,7 @@ export function cancelEvent(id: string): Promise<EventSummary> {
   return apiRequest<EventSummary>(`/events/${id}/cancel`, { method: 'POST', auth: true });
 }
 
-export function rsvp(id: string): Promise<EventSummary> {
+export function rsvpEvent(id: string): Promise<EventSummary> {
   return apiRequest<EventSummary>(`/events/${id}/rsvp`, { method: 'POST', auth: true });
 }
 
@@ -78,14 +79,23 @@ export function cancelRsvp(id: string): Promise<EventSummary> {
   return apiRequest<EventSummary>(`/events/${id}/rsvp`, { method: 'DELETE', auth: true });
 }
 
+export function saveEvent(id: string): Promise<EventSummary> {
+  return apiRequest<EventSummary>(`/events/${id}/save`, { method: 'POST', auth: true });
+}
+
+export function unsaveEvent(id: string): Promise<EventSummary> {
+  return apiRequest<EventSummary>(`/events/${id}/save`, { method: 'DELETE', auth: true });
+}
+
 export function listAttendees(
   id: string,
-  options: { status?: 'ALL' | 'GOING' | 'CANCELLED'; page?: number } = {},
+  status: EventRegistrationStatus | 'ALL' = 'ALL',
+  page = 1,
   signal?: AbortSignal,
 ): Promise<AttendeePage> {
   const params = new URLSearchParams();
-  params.set('status', options.status ?? 'ALL');
-  params.set('page', String(options.page ?? 1));
+  params.set('status', status);
+  params.set('page', String(page));
   params.set('limit', String(ATTENDEE_PAGE_SIZE));
   return apiRequest<AttendeePage>(`/events/${id}/attendees?${params.toString()}`, {
     auth: true,
@@ -93,7 +103,34 @@ export function listAttendees(
   });
 }
 
-export function listCategories(signal?: AbortSignal): Promise<EventCategory[]> {
+export function reviewRegistration(
+  id: string,
+  userId: string,
+  decision: 'APPROVE' | 'REJECT',
+): Promise<unknown> {
+  return apiRequest(`/events/${id}/registrations/${userId}/review`, {
+    method: 'POST',
+    body: { decision },
+    auth: true,
+  });
+}
+
+export function listAnnouncements(id: string, signal?: AbortSignal): Promise<EventAnnouncement[]> {
+  return apiRequest<EventAnnouncement[]>(`/events/${id}/announcements`, { auth: true, signal });
+}
+
+export function createAnnouncement(
+  id: string,
+  input: { title: string; body: string },
+): Promise<EventAnnouncement> {
+  return apiRequest<EventAnnouncement>(`/events/${id}/announcements`, {
+    method: 'POST',
+    body: input,
+    auth: true,
+  });
+}
+
+export function listEventCategories(signal?: AbortSignal): Promise<EventCategory[]> {
   return apiRequest<EventCategory[]>('/events/categories', { auth: true, signal });
 }
 
@@ -101,7 +138,10 @@ export function listEventCountries(signal?: AbortSignal): Promise<EventFilterVal
   return apiRequest<EventFilterValue[]>('/events/countries', { auth: true, signal });
 }
 
-export function listEventCities(country?: string, signal?: AbortSignal): Promise<EventCityFilterValue[]> {
+export function listEventCities(
+  country?: string,
+  signal?: AbortSignal,
+): Promise<EventCityFilterValue[]> {
   const query = country ? `?country=${encodeURIComponent(country)}` : '';
   return apiRequest<EventCityFilterValue[]>(`/events/cities${query}`, { auth: true, signal });
 }
@@ -164,19 +204,63 @@ export function removeEventImage(eventId: string, kind: 'poster' | 'cover'): Pro
   });
 }
 
-export function toLocalInput(value: string): string {
-  // Convert an ISO instant to a value for <input type="datetime-local">.
-  const date = new Date(value);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+function zonedParts(date: Date, timeZone: string): Record<string, number> {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const values: Record<string, number> = {};
+  for (const part of formatter.formatToParts(date)) {
+    if (part.type !== 'literal') values[part.type] = Number(part.value);
+  }
+  return values;
 }
 
+function timeZoneOffsetMs(date: Date, timeZone: string): number {
+  const p = zonedParts(date, timeZone);
+  const asUtc = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** Convert an instant to a value for <input type="datetime-local"> in a chosen zone. */
+export function toLocalInput(value: string, timeZone?: string): string {
+  const date = new Date(value);
+  if (!timeZone) {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  const p = zonedParts(date, timeZone);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${p.year}-${pad(p.month!)}-${pad(p.day!)}T${pad(p.hour!)}:${pad(p.minute!)}`;
+}
+
+/** Interpret a wall-clock value in an IANA time zone and return a UTC instant. */
 export function fromLocalInput(value: string, timeZone: string): string {
-  // Interpret the local wall-clock value in the chosen timezone and return UTC ISO.
-  // Build a date by appending the offset via Intl is complex; use Date with the
-  // local offset of the browser as an approximation, then adjust? For correctness
-  // the server stores the instant; here we send the browser-local instant.
-  // The browser's own offset applies, which matches how the user typed it.
-  void timeZone;
-  return new Date(value).toISOString();
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) return new Date(value).toISOString();
+  const guess = Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+  );
+  // Two passes handle daylight-saving transitions.
+  let offset = timeZoneOffsetMs(new Date(guess), timeZone);
+  offset = timeZoneOffsetMs(new Date(guess - offset), timeZone);
+  return new Date(guess - offset).toISOString();
+}
+
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
 }

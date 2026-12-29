@@ -7,11 +7,20 @@ export type EventVisibility = (typeof EVENT_VISIBILITIES)[number];
 export const EVENT_STATUSES = ['PUBLISHED', 'CANCELLED'] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
-export const EVENT_SORTS = ['soonest', 'recent', 'dateAsc', 'dateDesc'] as const;
+export const EVENT_SORTS = ['soonest', 'recent', 'dateAsc', 'dateDesc', 'popular', 'featured'] as const;
 export type EventSort = (typeof EVENT_SORTS)[number];
 
 export const RSVP_STATUSES = ['GOING', 'CANCELLED'] as const;
 export type RsvpStatus = (typeof RSVP_STATUSES)[number];
+
+export const EVENT_REGISTRATION_STATUSES = [
+  'PENDING',
+  'CONFIRMED',
+  'WAITLISTED',
+  'CANCELLED',
+  'REJECTED',
+] as const;
+export type EventRegistrationStatus = (typeof EVENT_REGISTRATION_STATUSES)[number];
 
 /** public.events as PostgREST returns it. online_meeting_url is never selected. */
 export interface EventRow {
@@ -35,6 +44,10 @@ export interface EventRow {
   joining_instructions: string | null;
   maximum_capacity: number | null;
   registration_deadline: string | null;
+  registration_requires_approval: boolean;
+  waitlist_enabled: boolean;
+  is_featured: boolean;
+  hidden_by_moderation: boolean;
   poster_path: string | null;
   cover_path: string | null;
   attendee_count: number;
@@ -51,6 +64,7 @@ export interface AttendeeRow {
   event_id: string;
   user_id: string;
   status: RsvpStatus;
+  registration_status: EventRegistrationStatus;
   rsvp_at: string;
   cancelled_at: string | null;
   created_at: string;
@@ -61,6 +75,7 @@ export interface AttendeeRow {
 export interface AttendeeListRow {
   user_id: string;
   status: RsvpStatus;
+  registration_status: EventRegistrationStatus;
   rsvp_at: string;
   full_name: string | null;
   username: string | null;
@@ -98,7 +113,7 @@ export interface EventVenue {
 
 export interface EventOnline {
   platform: string | null;
-  /** Only for the organiser, a community manager or a GOING attendee. */
+  /** Only for the organiser, a community manager or a confirmed attendee. */
   meetingUrl: string | null;
   joiningInstructions: string | null;
 }
@@ -107,7 +122,9 @@ export interface EventViewer {
   isOrganizer: boolean;
   canManage: boolean;
   rsvpStatus: RsvpStatus | null;
+  registrationStatus: EventRegistrationStatus | null;
   isFull: boolean;
+  isSaved: boolean;
 }
 
 export interface EventSummary {
@@ -129,6 +146,10 @@ export interface EventSummary {
   online: EventOnline;
   maximumCapacity: number | null;
   registrationDeadline: string | null;
+  registrationRequiresApproval: boolean;
+  waitlistEnabled: boolean;
+  isFeatured: boolean;
+  hiddenByModeration: boolean;
   attendeeCount: number;
   posterUrl: string | null;
   coverUrl: string | null;
@@ -136,6 +157,15 @@ export interface EventSummary {
   updatedAt: string;
   cancelledAt: string | null;
   viewer: EventViewer;
+}
+
+export interface EventAnnouncement {
+  id: string;
+  eventId: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  author: EventPerson;
 }
 
 export interface EventPage {
@@ -151,7 +181,7 @@ export interface AttendeeView {
   country: string | null;
   city: string | null;
   occupation: string | null;
-  status: RsvpStatus;
+  status: EventRegistrationStatus;
   rsvpAt: string;
 }
 
@@ -165,6 +195,8 @@ export interface AttendeePage {
 export interface MyEventsView {
   organising: EventSummary[];
   attending: EventSummary[];
+  pending: EventSummary[];
+  waitlisted: EventSummary[];
   past: EventSummary[];
   cancelled: EventSummary[];
 }
@@ -222,6 +254,10 @@ export const EVENT_COLUMNS = [
   'joining_instructions',
   'maximum_capacity',
   'registration_deadline',
+  'registration_requires_approval',
+  'waitlist_enabled',
+  'is_featured',
+  'hidden_by_moderation',
   'poster_path',
   'cover_path',
   'attendee_count',
@@ -233,7 +269,7 @@ export const EVENT_COLUMNS = [
 ].join(', ');
 
 export const ATTENDEE_COLUMNS =
-  'id, event_id, user_id, status, rsvp_at, cancelled_at, created_at, updated_at';
+  'id, event_id, user_id, status, registration_status, rsvp_at, cancelled_at, created_at, updated_at';
 
 export const POSTER_BUCKET = 'event-posters';
 export const COVER_BUCKET = 'event-covers';

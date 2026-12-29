@@ -160,6 +160,8 @@ const baseFields = {
       return value;
     }),
   registrationDeadline: optionalInstant,
+  registrationRequiresApproval: z.boolean().optional(),
+  waitlistEnabled: z.boolean().optional(),
 };
 
 export const createEventSchema = z
@@ -213,7 +215,7 @@ export const eventQuerySchema = z.object({
     .regex(/^[a-z0-9-]{2,40}$/)
     .optional(),
   format: z.enum(EVENT_FORMATS).optional(),
-  visibility: z.enum([...EVENT_VISIBILITIES, 'ALL']).default('PUBLIC'),
+  visibility: z.enum([...EVENT_VISIBILITIES, 'ALL']).default('ALL'),
   from: z
     .string()
     .trim()
@@ -235,12 +237,36 @@ export const eventQuerySchema = z.object({
 export type EventQuery = z.infer<typeof eventQuerySchema>;
 
 export const attendeesQuerySchema = z.object({
-  status: z.enum(['ALL', 'GOING', 'CANCELLED']).default('ALL'),
+  status: z
+    .enum(['ALL', 'PENDING', 'CONFIRMED', 'WAITLISTED', 'CANCELLED', 'REJECTED'])
+    .default('ALL'),
   page: z.coerce.number().int().min(1).max(500).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 export type AttendeesQuery = z.infer<typeof attendeesQuerySchema>;
+
+export const reviewRegistrationSchema = z
+  .object({
+    decision: z.enum(['APPROVE', 'REJECT']),
+  })
+  .strict();
+
+export type ReviewRegistrationInput = z.infer<typeof reviewRegistrationSchema>;
+
+export const eventAnnouncementSchema = z
+  .object({
+    title: z.string().trim().min(3, 'Use at least 3 characters for the title').max(120),
+    body: z.string().trim().min(3, 'Write at least 3 characters').max(2000),
+  })
+  .strict();
+
+export type EventAnnouncementInput = z.infer<typeof eventAnnouncementSchema>;
+
+export const eventRegistrationUserSchema = z.object({
+  id: z.uuid('The event id is not valid'),
+  userId: z.uuid('The member id is not valid'),
+});
 
 export const eventImageSchema = z
   .object({

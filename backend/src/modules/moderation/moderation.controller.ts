@@ -7,6 +7,7 @@ import type {
   AssignReportInput,
   ModerationActionInput,
   ModerationActionsQuery,
+  ModerationEventVisibilityInput,
   ModerationNoteInput,
   ModerationQueueQuery,
   SetReportStatusInput,
@@ -81,6 +82,18 @@ export const actionHistory = asyncHandler(async (request: Request, response: Res
     queryOf<ModerationActionsQuery>(request),
   );
   response.json(success(page, 'Moderation history retrieved'));
+});
+
+export const hideEvent = asyncHandler(async (request: Request, response: Response) => {
+  const { reason } = request.body as ModerationEventVisibilityInput;
+  const result = await moderationService.setEventHidden(currentUser(request), idOf(request), true, reason);
+  response.json(success(result, 'Event hidden from public view'));
+});
+
+export const restoreEvent = asyncHandler(async (request: Request, response: Response) => {
+  const { reason } = request.body as ModerationEventVisibilityInput;
+  const result = await moderationService.setEventHidden(currentUser(request), idOf(request), false, reason);
+  response.json(success(result, 'Event restored'));
 });
 
 export const revokeRestriction = asyncHandler(async (request: Request, response: Response) => {

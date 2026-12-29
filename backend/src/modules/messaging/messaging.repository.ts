@@ -5,9 +5,13 @@ import type {
   ConversationListRow,
   ConversationRow,
   MessageRow,
+  MessageListRow,
+  MessageAttachmentRow,
+  MessageReadRecord,
 } from './messaging.types.js';
 
-const NOT_READY = 'The messaging tables are not set up on the server yet';
+const NOT_READY =
+  'Messaging database setup is incomplete. Apply the messaging migrations and refresh the database schema cache.';
 
 export function messagingError(
   error: { code?: string; message?: string; details?: string | null } | null,
@@ -72,11 +76,12 @@ export function sendMessageRpc(
   client: SupabaseClient,
   conversationId: string,
   content: string,
+  replyTo?: string | null,
 ): Promise<MessageRow> {
   return callRpc<MessageRow>(
     client,
     'send_message',
-    { p_conversation: conversationId, p_content: content },
+    { p_conversation: conversationId, p_content: content, p_reply_to: replyTo ?? null },
     'The message could not be sent',
   );
 }
@@ -91,15 +96,6 @@ export function markReadRpc(
     { p_conversation: conversationId },
     'The conversation could not be marked as read',
   );
-}
-
-export interface MessageListRow {
-  id: string;
-  sender_id: string;
-  content: string | null;
-  created_at: string;
-  is_deleted: boolean;
-  deleted_at: string | null;
 }
 
 export function listMessagesRpc(
@@ -131,6 +127,219 @@ export function deleteMessageRpc(
     'delete_own_message',
     { p_message: messageId },
     'The message could not be removed',
+  );
+}
+
+export function editMessageRpc(
+  client: SupabaseClient,
+  messageId: string,
+  content: string,
+): Promise<MessageRow> {
+  return callRpc<MessageRow>(
+    client,
+    'edit_message',
+    { p_message: messageId, p_content: content },
+    'The message could not be edited',
+  );
+}
+
+export function markMessageReadRpc(
+  client: SupabaseClient,
+  messageId: string,
+): Promise<void> {
+  return callRpc<void>(
+    client,
+    'mark_message_read',
+    { p_message: messageId },
+    'The message could not be marked as read',
+  );
+}
+
+export function sendMessageAttachmentRpc(
+  client: SupabaseClient,
+  conversationId: string,
+  storagePath: string,
+  originalFilename: string,
+  mimeType: string,
+  fileSize: number,
+  caption?: string | null,
+  replyToMessageId?: string | null,
+): Promise<MessageRow> {
+  return callRpc(
+    client,
+    'send_message_attachment',
+    {
+      p_conversation: conversationId,
+      p_storage_path: storagePath,
+      p_original_filename: originalFilename,
+      p_mime_type: mimeType,
+      p_file_size: fileSize,
+      p_caption: caption ?? null,
+      p_reply_to: replyToMessageId ?? null,
+    },
+    'The attachment could not be sent',
+  );
+}
+
+export async function listMessageAttachments(
+  client: SupabaseClient,
+  messageIds: string[],
+): Promise<MessageAttachmentRow[]> {
+  if (messageIds.length === 0) return [];
+  const { data, error } = await client
+    .from('message_attachments')
+    .select('id, message_id, uploaded_by, storage_path, original_filename, mime_type, file_size, created_at')
+    .in('message_id', messageIds);
+  if (error) throw messagingError(error, 'Message attachments could not be loaded');
+  return (data ?? []) as MessageAttachmentRow[];
+}
+
+export async function listMessageReadRecords(
+  client: SupabaseClient,
+  messageIds: string[],
+): Promise<MessageReadRecord[]> {
+  if (messageIds.length === 0) return [];
+  const { data, error } = await client
+    .from('message_reads')
+    .select('message_id, user_id, read_at')
+    .in('message_id', messageIds);
+  if (error) throw messagingError(error, 'Message read receipts could not be loaded');
+  return (data ?? []) as MessageReadRecord[];
+}
+
+export async function signMessageAttachments(
+  client: SupabaseClient,
+  paths: string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(paths)];
+  if (unique.length === 0) return new Map();
+  const { data, error } = await client.storage
+    .from('message-attachments')
+    .createSignedUrls(unique, 60 * 60);
+  if (error || !data) {
+    console.error('[storage] message attachment signing failed', { message: error?.message });
+    return new Map();
+  }
+  const signedUrls = new Map<string, string>();
+  for (const item of data) {
+    if (item.path && item.signedUrl) {
+      signedUrls.set(item.path, item.signedUrl);
+    } else if (item.path) {
+      console.error('[storage] message attachment has no signed URL', { path: item.path });
+    }
+  }
+  return signedUrls;
+}
+
+export function getMessageReadsRpc(
+  client: SupabaseClient,
+  messageId: string,
+): Promise<{ user_id: string; read_at: string }[]> {
+  return callRpc(
+    client,
+    'get_message_reads',
+    { p_message: messageId },
+    'Read receipts could not be loaded',
+  );
+}
+
+export function getMessagingPrivacyRpc(
+  client: SupabaseClient,
+  userId: string,
+): Promise<{
+  user_id: string;
+  who_can_message: string;
+  show_online_status: boolean;
+  show_last_seen: boolean;
+  enable_read_receipts: boolean;
+  allow_attachments: boolean;
+  allow_message_notifications: boolean;
+} | null> {
+  return callRpc(
+    client,
+    'get_messaging_privacy',
+    { p_user: userId },
+    'Privacy settings could not be loaded',
+  );
+}
+
+export function updateMessagingPrivacyRpc(
+  client: SupabaseClient,
+  whoCanMessage?: string | null,
+  showOnlineStatus?: boolean | null,
+  showLastSeen?: boolean | null,
+  enableReadReceipts?: boolean | null,
+  allowAttachments?: boolean | null,
+  allowMessageNotifications?: boolean | null,
+): Promise<{
+  user_id: string;
+  who_can_message: string;
+  show_online_status: boolean;
+  show_last_seen: boolean;
+  enable_read_receipts: boolean;
+  allow_attachments: boolean;
+  allow_message_notifications: boolean;
+}> {
+  return callRpc(
+    client,
+    'update_messaging_privacy',
+    {
+      p_who_can_message: whoCanMessage ?? null,
+      p_show_online_status: showOnlineStatus ?? null,
+      p_show_last_seen: showLastSeen ?? null,
+      p_enable_read_receipts: enableReadReceipts ?? null,
+      p_allow_attachments: allowAttachments ?? null,
+      p_allow_message_notifications: allowMessageNotifications ?? null,
+    },
+    'Privacy settings could not be updated',
+  );
+}
+
+export function updatePresenceRpc(client: SupabaseClient): Promise<void> {
+  return callRpc<void>(client, 'update_presence', {}, 'Presence could not be updated');
+}
+
+export function discoverVerifiedMembersRpc(
+  client: SupabaseClient,
+  search?: string | null,
+  country?: string | null,
+  city?: string | null,
+  profession?: string | null,
+  limit?: number,
+  offset?: number,
+): Promise<{
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_path: string | null;
+  country: string | null;
+  city: string | null;
+  occupation: string | null;
+  bio: string | null;
+  is_online: boolean;
+  last_seen_at: string | null;
+}[]> {
+  return callRpc(
+    client,
+    'discover_verified_members',
+    {
+      p_search: search ?? null,
+      p_country: country ?? null,
+      p_city: city ?? null,
+      p_profession: profession ?? null,
+      p_limit: limit ?? 20,
+      p_offset: offset ?? 0,
+    },
+    'Verified members could not be loaded',
+  );
+}
+
+export function unreadMessageCountRpc(client: SupabaseClient): Promise<number | string> {
+  return callRpc<number | string>(
+    client,
+    'get_unread_message_count',
+    {},
+    'The unread message count could not be loaded',
   );
 }
 

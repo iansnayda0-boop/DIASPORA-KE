@@ -8,6 +8,7 @@ interface Props {
   loading: boolean;
   busyIds?: Set<string>;
   onMarkRead: (id: string) => void | Promise<void>;
+  onMarkUnread?: (id: string) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -18,6 +19,7 @@ export default function NotificationList({
   loading,
   busyIds,
   onMarkRead,
+  onMarkUnread,
   onDelete,
   emptyTitle,
   emptyDescription,
@@ -34,6 +36,7 @@ export default function NotificationList({
             notification={item}
             busy={busyIds?.has(item.id) ?? false}
             onMarkRead={onMarkRead}
+            onMarkUnread={onMarkUnread}
             onDelete={onDelete}
           />
         </li>

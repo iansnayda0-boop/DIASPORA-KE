@@ -38,6 +38,19 @@ export const markRead = asyncHandler(async (request: Request, response: Response
   response.json(success(notification, 'Notification marked as read'));
 });
 
+export const markUnread = asyncHandler(async (request: Request, response: Response) => {
+  const notification = await notificationService.markNotificationUnread(
+    currentUser(request),
+    idOf(request),
+  );
+  response.json(success(notification, 'Notification marked as unread'));
+});
+
+export const clearAll = asyncHandler(async (request: Request, response: Response) => {
+  const result = await notificationService.clearNotifications(currentUser(request));
+  response.json(success(result, 'Notifications cleared'));
+});
+
 export const markAllRead = asyncHandler(async (request: Request, response: Response) => {
   const result = await notificationService.markAllNotificationsRead(currentUser(request));
   response.json(success(result, 'All notifications marked as read'));

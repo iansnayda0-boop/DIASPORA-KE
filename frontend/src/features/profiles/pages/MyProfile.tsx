@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, Pencil, ShieldCheck } from 'lucide-react';
+import { LogOut, ListChecks, Pencil, ShieldCheck } from 'lucide-react';
 import Alert from '../../../components/feedback/Alert';
 import LoadingScreen from '../../../components/feedback/LoadingScreen';
 import { useAuth } from '../../../context/AuthContext';
@@ -56,6 +56,10 @@ export default function MyProfile() {
           <Link to="/profile/edit" className="btn btn-primary">
             <Pencil size={16} aria-hidden="true" />
             Edit profile
+          </Link>
+          <Link to="/profile/edit#my-interests" className="btn btn-secondary">
+            <ListChecks size={16} aria-hidden="true" />
+            My Interests
           </Link>
           <Link to="/settings" className="btn btn-secondary">
             <ShieldCheck size={16} aria-hidden="true" />

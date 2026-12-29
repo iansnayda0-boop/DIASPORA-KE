@@ -24,6 +24,8 @@ describe('admin routes require authentication', () => {
   const protectedRequests: { method: string; path: string }[] = [
     { method: 'GET', path: '/api/admin/overview' },
     { method: 'GET', path: '/api/admin/users' },
+    { method: 'GET', path: `/api/admin/users/${id}` },
+    { method: 'DELETE', path: `/api/admin/users/${id}` },
     { method: 'GET', path: `/api/admin/users/${id}/role-history` },
     { method: 'POST', path: `/api/admin/users/${id}/role` },
     { method: 'PATCH', path: `/api/admin/users/${id}/status` },

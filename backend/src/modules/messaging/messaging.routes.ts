@@ -5,21 +5,35 @@ import { rateLimit } from '../../middleware/rateLimit.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validateRequest.js';
 import { MESSAGE_RATE_LIMIT } from './messaging.types.js';
 import {
+  addAttachmentSchema,
   conversationIdSchema,
   conversationListQuerySchema,
+  editMessageSchema,
   messageListQuerySchema,
+  messageIdParamsSchema,
   messageParamsSchema,
   sendMessageSchema,
   startConversationSchema,
+  updatePrivacySchema,
+  verifiedMembersQuerySchema,
 } from './messaging.validation.js';
 import {
+  addAttachment,
   deleteMessage,
+  discoverVerifiedMembers,
+  editMessage,
   getConversation,
+  getMessageReads,
+  getUnreadMessageCount,
+  getMessagingPrivacy,
   listConversations,
   listMessages,
+  markMessageRead,
   markRead,
   sendMessage,
   startConversation,
+  updateMessagingPrivacy,
+  updatePresence,
 } from './messaging.controller.js';
 
 export const messagingRouter = Router();
@@ -27,6 +41,14 @@ export const messagingRouter = Router();
 messagingRouter.use(authenticate());
 
 messagingRouter.get('/', validateQuery(conversationListQuerySchema), listConversations);
+messagingRouter.get(
+  '/verified-members',
+  requireVerifiedEmail(),
+  validateQuery(verifiedMembersQuerySchema),
+  discoverVerifiedMembers,
+);
+messagingRouter.get('/privacy', requireVerifiedEmail(), getMessagingPrivacy);
+messagingRouter.get('/unread-count', requireVerifiedEmail(), getUnreadMessageCount);
 
 messagingRouter.post(
   '/',
@@ -71,4 +93,52 @@ messagingRouter.delete(
   requireVerifiedEmail(),
   validateParams(messageParamsSchema),
   deleteMessage,
+);
+
+messagingRouter.patch(
+  '/:id/messages/:messageId',
+  requireVerifiedEmail(),
+  validateParams(messageParamsSchema),
+  validateBody(editMessageSchema),
+  editMessage,
+);
+
+// Read receipts
+messagingRouter.post(
+  '/messages/:messageId/read',
+  requireVerifiedEmail(),
+  validateParams(messageIdParamsSchema),
+  markMessageRead,
+);
+
+messagingRouter.get(
+  '/messages/:messageId/reads',
+  requireVerifiedEmail(),
+  validateParams(messageIdParamsSchema),
+  getMessageReads,
+);
+
+// Attachments
+messagingRouter.post(
+  '/:id/messages/attachments',
+  requireVerifiedEmail(),
+  requireMessagePermission(),
+  validateParams(conversationIdSchema),
+  validateBody(addAttachmentSchema),
+  addAttachment,
+);
+
+// Messaging privacy
+messagingRouter.patch(
+  '/privacy/me',
+  requireVerifiedEmail(),
+  validateBody(updatePrivacySchema),
+  updateMessagingPrivacy,
+);
+
+// Presence
+messagingRouter.post(
+  '/presence',
+  requireVerifiedEmail(),
+  updatePresence,
 );

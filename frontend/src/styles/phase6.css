@@ -113,6 +113,63 @@
   font-weight: 600;
 }
 
+.phase6-verified-label {
+  color: var(--success);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.phase6-presence {
+  color: var(--success);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.phase6-file-preview {
+  max-width: 64px;
+  max-height: 48px;
+  margin-right: 0.4rem;
+  border-radius: var(--radius-sm);
+  vertical-align: middle;
+  object-fit: cover;
+}
+
+.phase6-composer-actions .is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.messaging-settings {
+  max-width: 760px;
+}
+
+.messaging-settings-form {
+  display: grid;
+  gap: 1.15rem;
+  padding: 1.1rem;
+}
+
+.messaging-settings-field {
+  display: grid;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+.messaging-settings-group {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+}
+
+.messaging-settings-group legend {
+  padding: 0 0.35rem;
+  color: var(--brand-forest);
+  font-weight: 700;
+}
+
 .phase6-muted {
   color: var(--text-muted);
   font-size: 0.9rem;
@@ -270,6 +327,56 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.phase6-composer-actions,
+.phase6-message-attachment {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.phase6-message-attachment {
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.phase6-message-attachment a {
+  overflow-wrap: anywhere;
+}
+
+.phase6-image-attachment {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 320px;
+  margin-top: 0.5rem;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.phase6-replying,
+.phase6-typing {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.phase6-replying {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid var(--brand-emerald);
+  background: var(--surface-muted);
+}
+
+.phase6-typing {
+  min-height: 1.2em;
 }
 
 /* ------------------------------------------------------------------ dialogs */
@@ -467,6 +574,21 @@
 @media (max-width: 640px) {
   .phase6-bubble {
     max-width: 90%;
+  }
+  .phase6-conversation-page {
+    width: 100%;
+  }
+  .phase6-conversation-head {
+    align-items: flex-start;
+  }
+  .phase6-head-actions {
+    width: 100%;
+  }
+  .phase6-head-actions .btn {
+    flex: 1;
+  }
+  .phase6-messages {
+    max-height: 56dvh;
   }
   .phase6-filter-search {
     grid-column: auto;

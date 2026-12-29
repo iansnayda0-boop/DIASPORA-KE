@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createUserClient, getAuthClient } from '../../config/supabase.js';
+import { createUserClient, getAdminClient, getAuthClient } from '../../config/supabase.js';
 import { AppError } from '../../utils/AppError.js';
+import { mapPhaseError } from '../../utils/supabaseErrors.js';
 import type { AuthenticatedUser } from '../../types/auth.js';
 import { isValidAvatarImage } from './avatar.validation.js';
 import { calculateProfileCompletion } from './profile.completion.js';
@@ -11,7 +12,11 @@ import {
   type ProfileRow,
   type VisibleProfile,
 } from './profile.types.js';
-import type { UpdatePrivacyInput, UpdateProfileInput } from './profile.validation.js';
+import type {
+  UpdateInterestsInput,
+  UpdatePrivacyInput,
+  UpdateProfileInput,
+} from './profile.validation.js';
 
 const AVATAR_BUCKET = 'profile-avatars';
 const AVATAR_URL_TTL_SECONDS = 60 * 60;
@@ -60,19 +65,51 @@ function mapDbError(error: { code?: string; message?: string } | null): AppError
   }
 }
 
+interface InterestRow {
+  id: string;
+  slug: string;
+  name: string;
+  category: string | null;
+  is_custom: boolean | null;
+}
+
+function toInterest(row: InterestRow): Interest {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    category: row.category ?? 'Additional interests',
+    isCustom: row.is_custom === true,
+  };
+}
+
+const interestNotReady =
+  'Interest management is not ready. Apply migration 0036 first.';
+const interestFailure = new AppError(
+  500,
+  'INTERESTS_UPDATE_FAILED',
+  'Your interests could not be saved',
+);
+
 async function readInterests(client: SupabaseClient, userId: string): Promise<Interest[]> {
   const links = await client.from('user_interests').select('interest_id').eq('user_id', userId);
-  if (links.error) throw mapDbError(links.error);
+  if (links.error) {
+    if (links.error.code === '42P01' || links.error.code === 'PGRST205') return [];
+    throw mapDbError(links.error);
+  }
   const ids = (links.data ?? []).map((row: { interest_id: string }) => row.interest_id);
   if (ids.length === 0) return [];
 
   const { data, error } = await client
     .from('interests')
-    .select('id, slug, name')
+    .select('id, slug, name, category, is_custom')
     .in('id', ids)
     .order('name');
-  if (error) throw mapDbError(error);
-  return (data ?? []) as Interest[];
+  if (error) {
+    if (error.code === '42P01' || error.code === 'PGRST205') return [];
+    throw mapDbError(error);
+  }
+  return ((data ?? []) as InterestRow[]).map(toInterest);
 }
 
 async function readProfileRow(
@@ -85,6 +122,35 @@ async function readProfileRow(
     .eq('user_id', userId)
     .maybeSingle();
 
+  if (
+    error &&
+    (error.code === 'PGRST204' || error.code === '42703')
+  ) {
+    const core = await client
+      .from('profiles')
+      .select(
+        'id, user_id, full_name, username, country_of_residence, city_of_residence, bio, occupation, avatar_path, profile_visibility, discoverable, created_at, updated_at',
+      )
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (core.error) throw mapDbError(core.error);
+    if (!core.data) return null;
+    return {
+      ...(core.data as Omit<ProfileRow, 'languages' | 'skills' | 'show_country' | 'show_city' | 'show_interests' | 'show_professional_info' | 'show_activity_status' | 'allow_connection_requests' | 'allow_direct_messages' | 'location_discovery' | 'last_active_at'>),
+      languages: [],
+      skills: [],
+      show_country: true,
+      show_city: true,
+      show_interests: true,
+      show_professional_info: true,
+      show_activity_status: true,
+      allow_connection_requests: true,
+      allow_direct_messages: true,
+      location_discovery: false,
+      last_active_at: null,
+    };
+  }
+
   if (error) throw mapDbError(error);
   return (data as ProfileRow | null) ?? null;
 }
@@ -95,6 +161,12 @@ async function readProfileRow(
  * user_id comes from the verified token, never from the request body.
  */
 async function repairProfileRow(client: SupabaseClient, user: AuthenticatedUser): Promise<ProfileRow> {
+  const ensured = await client.rpc('ensure_my_profile');
+  if (!ensured.error) {
+    const existing = await readProfileRow(client, user.id);
+    if (existing) return existing;
+  }
+
   const candidate = user.email ? (user.email.split('@')[0] ?? '').trim() : '';
   // The name column has a 2..100 character check. A short or long local part
   // must not make the insert fail, so only a valid name is kept.
@@ -116,12 +188,11 @@ async function repairProfileRow(client: SupabaseClient, user: AuthenticatedUser)
 }
 
 async function signAvatarUrl(
-  client: SupabaseClient,
   avatarPath: string | null,
 ): Promise<string | null> {
   if (!avatarPath) return null;
   try {
-    const { data, error } = await client.storage
+    const { data, error } = await getAdminClient().storage
       .from(AVATAR_BUCKET)
       .createSignedUrl(avatarPath, AVATAR_URL_TTL_SECONDS);
     if (error || !data) {
@@ -163,9 +234,19 @@ function toOwnProfile(
     cityOfResidence: row.city_of_residence,
     bio: row.bio,
     occupation: row.occupation,
+    languages: row.languages ?? [],
+    skills: row.skills ?? [],
     avatarUrl,
     profileVisibility: row.profile_visibility,
     discoverable: row.discoverable,
+    showCountry: row.show_country,
+    showCity: row.show_city,
+    showInterests: row.show_interests,
+    showProfessionalInfo: row.show_professional_info,
+    showActivityStatus: row.show_activity_status,
+    allowConnectionRequests: row.allow_connection_requests,
+    allowDirectMessages: row.allow_direct_messages,
+    locationDiscovery: row.location_discovery,
     interests,
     completion: calculateProfileCompletion(row, interests),
     createdAt: row.created_at,
@@ -182,13 +263,15 @@ function toVisibleProfile(
     userId: row.user_id,
     fullName: row.full_name,
     username: row.username,
-    countryOfResidence: row.country_of_residence,
-    cityOfResidence: row.city_of_residence,
+    countryOfResidence: row.show_country ? row.country_of_residence : null,
+    cityOfResidence: row.show_city ? row.city_of_residence : null,
     bio: row.bio,
-    occupation: row.occupation,
+    occupation: row.show_professional_info ? row.occupation : null,
+    languages: row.show_professional_info ? (row.languages ?? []) : [],
+    skills: row.show_professional_info ? (row.skills ?? []) : [],
     avatarUrl,
     profileVisibility: row.profile_visibility,
-    interests,
+    interests: row.show_interests ? interests : [],
     createdAt: row.created_at,
   };
 }
@@ -198,42 +281,38 @@ export async function getOwnProfile(user: AuthenticatedUser): Promise<OwnProfile
   const row = await ensureProfileRow(client, user);
   const [interests, avatarUrl] = await Promise.all([
     readInterests(client, user.id),
-    signAvatarUrl(client, row.avatar_path),
+    signAvatarUrl(row.avatar_path),
   ]);
   return toOwnProfile(row, interests, avatarUrl);
 }
 
-async function replaceInterests(
+/**
+ * Replaces the caller's own interests atomically through the SECURITY DEFINER
+ * RPC. The RPC derives the user from auth.uid(), validates the ids, reuses or
+ * creates custom interests, and removes old links in one transaction.
+ */
+async function applyInterests(
   client: SupabaseClient,
-  userId: string,
   interestIds: string[],
+  customInterests: string[] = [],
 ): Promise<void> {
-  const current = await client.from('user_interests').select('interest_id').eq('user_id', userId);
-  if (current.error) throw mapDbError(current.error);
-
-  const existing = new Set((current.data ?? []).map((row: { interest_id: string }) => row.interest_id));
-  const wanted = new Set(interestIds);
-
-  const toAdd = [...wanted].filter((id) => !existing.has(id));
-  const toRemove = [...existing].filter((id) => !wanted.has(id));
-
-  // Add first, then remove. A failed insert then leaves the old choices intact
-  // instead of wiping the list.
-  if (toAdd.length > 0) {
-    const inserted = await client
-      .from('user_interests')
-      .insert(toAdd.map((interestId) => ({ user_id: userId, interest_id: interestId })));
-    if (inserted.error) throw mapDbError(inserted.error);
+  const { error } = await client.rpc('user_interests_set', {
+    p_interest_ids: interestIds,
+    p_custom_interests: customInterests,
+  });
+  if (error) {
+    throw mapPhaseError(error, interestNotReady, interestFailure);
   }
+}
 
-  if (toRemove.length > 0) {
-    const removed = await client
-      .from('user_interests')
-      .delete()
-      .eq('user_id', userId)
-      .in('interest_id', toRemove);
-    if (removed.error) throw mapDbError(removed.error);
-  }
+export async function setInterests(
+  user: AuthenticatedUser,
+  input: UpdateInterestsInput,
+): Promise<OwnProfile> {
+  const client = createUserClient(user.accessToken);
+  await ensureProfileRow(client, user);
+  await applyInterests(client, input.interestIds, input.customInterests ?? []);
+  return getOwnProfile(user);
 }
 
 export async function updateProfile(
@@ -251,6 +330,12 @@ export async function updateProfile(
   if (input.cityOfResidence !== undefined) patch.city_of_residence = input.cityOfResidence;
   if (input.bio !== undefined) patch.bio = input.bio;
   if (input.occupation !== undefined) patch.occupation = input.occupation;
+  if (input.languages !== undefined) {
+    patch.languages = [...new Set(input.languages.map((item) => item.trim()).filter(Boolean))];
+  }
+  if (input.skills !== undefined) {
+    patch.skills = [...new Set(input.skills.map((item) => item.trim()).filter(Boolean))];
+  }
 
   if (Object.keys(patch).length > 0) {
     const { error } = await client.from('profiles').update(patch).eq('user_id', user.id);
@@ -258,7 +343,7 @@ export async function updateProfile(
   }
 
   if (input.interestIds !== undefined) {
-    await replaceInterests(client, user.id, input.interestIds);
+    await applyInterests(client, input.interestIds);
   }
 
   return getOwnProfile(user);
@@ -269,14 +354,31 @@ export async function updatePrivacy(
   input: UpdatePrivacyInput,
 ): Promise<OwnProfile> {
   const client = createUserClient(user.accessToken);
-  await ensureProfileRow(client, user);
-  const { error } = await client
-    .from('profiles')
-    .update({
-      profile_visibility: input.profileVisibility,
-      discoverable: input.discoverable,
-    })
-    .eq('user_id', user.id);
+  const existing = await ensureProfileRow(client, user);
+  const isPrivate = input.profileVisibility === 'PRIVATE';
+  const discoverable = isPrivate ? false : input.discoverable;
+  const patch: Record<string, unknown> = {
+    profile_visibility: input.profileVisibility,
+    discoverable,
+    location_discovery:
+      isPrivate || !discoverable
+        ? false
+        : (input.locationDiscovery ?? existing.location_discovery),
+    allow_direct_messages: true,
+  };
+  const optional: [keyof typeof input, string][] = [
+    ['showCountry', 'show_country'],
+    ['showCity', 'show_city'],
+    ['showInterests', 'show_interests'],
+    ['showProfessionalInfo', 'show_professional_info'],
+    ['showActivityStatus', 'show_activity_status'],
+    ['allowConnectionRequests', 'allow_connection_requests'],
+  ];
+  for (const [inputKey, column] of optional) {
+    const value = input[inputKey];
+    if (value !== undefined) patch[column] = value;
+  }
+  const { error } = await client.from('profiles').update(patch).eq('user_id', user.id);
   if (error) throw mapDbError(error);
   return getOwnProfile(user);
 }
@@ -296,15 +398,21 @@ export async function setAvatar(user: AuthenticatedUser, path: string): Promise<
   const client = createUserClient(user.accessToken);
   const avatarPath = assertOwnAvatarPath(user, path);
 
-  const { data: uploadedImage, error: downloadError } = await client.storage
+  // Storage confirmation uses the trusted backend client after the caller's
+  // path has been bound to their own UUID above. This verifies the real object
+  // without depending on a client-side SELECT policy for a private bucket.
+  const { data: uploadedImage, error: downloadError } = await getAdminClient().storage
     .from(AVATAR_BUCKET)
     .download(avatarPath);
   if (downloadError) {
-    console.error('[profiles] could not verify uploaded avatar', { message: downloadError.message });
+    console.error('[profiles] could not verify uploaded avatar', {
+      code: downloadError.statusCode,
+      message: downloadError.message,
+    });
     throw new AppError(
       503,
-      'AVATAR_VERIFICATION_FAILED',
-      'The uploaded picture could not be verified. Please try again.',
+      'IMAGE_VERIFICATION_FAILED',
+      'The image could not be verified in Storage. Your existing profile picture is unchanged.',
     );
   }
   if (!uploadedImage || !(await isValidAvatarImage(uploadedImage))) {
@@ -372,15 +480,22 @@ export async function getVisibleProfile(
 
   const [interests, avatarUrl] = await Promise.all([
     readInterests(client, targetUserId),
-    signAvatarUrl(client, row.avatar_path),
+    signAvatarUrl(row.avatar_path),
   ]);
   return toVisibleProfile(row, interests, avatarUrl);
 }
 
 export async function listInterests(): Promise<Interest[]> {
-  const { data, error } = await getAuthClient().from('interests').select('id, slug, name').order('name');
+  // Only predefined interests form the catalogue. A member's custom entries
+  // come back with their selected interests on the profile itself.
+  const { data, error } = await getAuthClient()
+    .from('interests')
+    .select('id, slug, name, category, is_custom, sort_order')
+    .eq('is_custom', false)
+    .order('sort_order')
+    .order('name');
   if (error) throw mapDbError(error);
-  return (data ?? []) as Interest[];
+  return ((data ?? []) as InterestRow[]).map(toInterest);
 }
 
 export { AVATAR_BUCKET };

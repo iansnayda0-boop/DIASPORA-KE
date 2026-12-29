@@ -22,6 +22,11 @@ export const searchPeople = asyncHandler(async (request: Request, response: Resp
   response.json(success(result, 'People retrieved successfully'));
 });
 
+export const getSections = asyncHandler(async (request: Request, response: Response) => {
+  const sections = await discoveryService.listDiscoverySections(currentUser(request));
+  response.json(success(sections, 'Discovery suggestions retrieved successfully'));
+});
+
 export const getPerson = asyncHandler(async (request: Request, response: Response) => {
   const { id } = request.params as { id: string };
   const profile = await discoveryService.getMemberProfile(currentUser(request), id);
@@ -37,6 +42,11 @@ export const getCities = asyncHandler(async (request: Request, response: Respons
   const { country } = queryOf<CitiesQuery>(request);
   const cities = await discoveryService.listCities(currentUser(request), country);
   response.json(success(cities, 'Cities retrieved successfully'));
+});
+
+export const getLanguages = asyncHandler(async (request: Request, response: Response) => {
+  const languages = await discoveryService.listLanguages(currentUser(request));
+  response.json(success(languages, 'Languages retrieved successfully'));
 });
 
 export const getInterests = asyncHandler(async (request: Request, response: Response) => {

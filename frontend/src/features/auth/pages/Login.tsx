@@ -13,6 +13,7 @@ interface LocationState {
   from?: string;
   passwordReset?: boolean;
   registered?: string;
+  signOutError?: string;
 }
 
 export default function Login() {
@@ -47,6 +48,12 @@ export default function Login() {
       {state.passwordReset ? (
         <Alert variant="success">
           <p>Your password was changed. Log in with your new password.</p>
+        </Alert>
+      ) : null}
+
+      {state.signOutError ? (
+        <Alert variant="error">
+          <p>{state.signOutError}</p>
         </Alert>
       ) : null}
 

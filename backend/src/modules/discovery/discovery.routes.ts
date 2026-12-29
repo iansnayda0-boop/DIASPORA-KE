@@ -10,7 +10,9 @@ import {
   getCities,
   getCountries,
   getInterests,
+  getLanguages,
   getPerson,
+  getSections,
   searchPeople,
 } from './discovery.controller.js';
 
@@ -23,6 +25,7 @@ export const discoveryRouter = Router();
 discoveryRouter.use(authenticate());
 
 discoveryRouter.get('/people', validateQuery(peopleQuerySchema), searchPeople);
+discoveryRouter.get('/sections', getSections);
 discoveryRouter.get(
   '/people/:id',
   validateParams(personIdSchema),
@@ -30,4 +33,5 @@ discoveryRouter.get(
 );
 discoveryRouter.get('/countries', getCountries);
 discoveryRouter.get('/cities', validateQuery(citiesQuerySchema), getCities);
+discoveryRouter.get('/languages', getLanguages);
 discoveryRouter.get('/interests', getInterests);

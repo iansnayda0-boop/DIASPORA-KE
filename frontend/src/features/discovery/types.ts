@@ -1,5 +1,18 @@
 import type { Interest, ProfileVisibility } from '../../types';
 
+export type ConnectionState =
+  | 'NOT_CONNECTED'
+  | 'REQUEST_SENT'
+  | 'REQUEST_RECEIVED'
+  | 'CONNECTED'
+  | 'BLOCKED';
+
+export interface ConnectionStateView {
+  status: ConnectionState;
+  requestId: string | null;
+  direction: 'INCOMING' | 'OUTGOING' | null;
+}
+
 export interface PersonSummary {
   userId: string;
   fullName: string | null;
@@ -8,8 +21,14 @@ export interface PersonSummary {
   cityOfResidence: string | null;
   occupation: string | null;
   bio: string | null;
+  languages: string[];
+  skills: string[];
   avatarUrl: string | null;
   interests: Interest[];
+  isVerified: boolean;
+  allowConnectionRequests: boolean;
+  allowDirectMessages: boolean;
+  connection: ConnectionStateView;
 }
 
 export interface PersonCommunity {
@@ -38,6 +57,16 @@ export interface PeoplePage {
   pagination: Pagination;
 }
 
+export interface DiscoverySections {
+  recentlyJoined: PersonSummary[];
+  verified: PersonSummary[];
+  recentlyActive: PersonSummary[];
+  similarInterests: PersonSummary[];
+  sharedCommunities: PersonSummary[];
+  nearMe: PersonSummary[];
+  nearMeAvailable: boolean;
+}
+
 export interface FilterValue {
   value: string;
   label: string;
@@ -48,14 +77,19 @@ export interface CityFilterValue extends FilterValue {
   country: string | null;
 }
 
-export type PeopleSort = 'recent' | 'name';
+export type PeopleSort = 'recent' | 'name' | 'active';
 export type InterestMatch = 'any' | 'all';
 
 export interface PeopleFilters {
   q?: string;
   country?: string;
   city?: string;
+  profession?: string;
   interests?: string[];
+  languages?: string[];
+  verified?: 'true' | 'false';
+  community?: string;
+  nearMe?: 'true';
   match?: InterestMatch;
   sort?: PeopleSort;
   page?: number;

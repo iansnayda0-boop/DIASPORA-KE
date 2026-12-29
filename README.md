@@ -5,9 +5,14 @@ interests, then find people, communities and events near them.
 
 - Institution: Tom Mboya University
 - Team: Group 1 – The Originals
-- Current status: **Phase 4 code is complete and compiles. It cannot be tested until the
-  migrations 0001–0012 are applied and a secret key or database password is available.** No
-  database code has run yet; see `docs/testing/PHASE_4_TEST_REPORT.md`.
+- Current status: the repository contains application code for authentication, profiles,
+  discovery, communities, events, connections, messaging, safety, moderation, administration,
+  notifications, and newer social features. Type checks and production builds are available;
+  browser acceptance and database-backed RLS checks remain separate requirements.
+- Database status: local migrations run from `0001` through `0044`. Remote status is unverified:
+  the older progress log and the later database report use different deployment checkpoints and
+  chunk names. Read [the system repair audit](docs/reports/SYSTEM_REPAIR_AUDIT.md) and reconcile
+  the target project's migration history before applying anything; never rerun recorded changes.
 
 ## Stack
 
@@ -17,8 +22,8 @@ interests, then find people, communities and events near them.
 | Backend  | Node.js, Express 4, TypeScript, Zod, REST                              |
 | Database | Supabase PostgreSQL with Row-Level Security                            |
 | Auth     | Supabase Auth (email and password, email verification, password reset)  |
-| Storage  | Supabase Storage, private `profile-avatars` bucket                     |
-| Email    | Supabase Auth emails now; Resend from Phase 7                          |
+| Storage  | Supabase Storage, private avatar, post-media, and identity-document buckets |
+| Email    | Supabase Auth emails and optional Resend notification delivery          |
 
 ## Project structure
 
@@ -42,7 +47,7 @@ interests, then find people, communities and events near them.
 │       └── server.ts
 ├── frontend/
 │   └── src/
-│       ├── components/      common UI, feedback, navigation
+│   ├── components/      common UI, feedback, authenticated navigation menu
 │       ├── context/         AuthContext
 │       ├── features/
 │       │   ├── auth/        pages, components, service, validation
@@ -56,8 +61,8 @@ interests, then find people, communities and events near them.
 │       ├── styles/          design tokens and component CSS
 │       └── types/
 ├── database/
-│   ├── migrations/          0001 to 0012 (run in order)
-│   ├── seeds/               interests, community categories
+│   ├── migrations/          0001 to 0044 (run in numeric order)
+│   ├── seeds/               interests, community categories, event categories, taxonomy
 │   ├── policies/ triggers/ functions/   pointers to the migrations
 │   └── documentation/       ERD, schema, security notes
 └── docs/
@@ -90,20 +95,27 @@ From the repository root:
 npm install
 ```
 
-### 2. Create the Supabase project (manual, required)
+### 2. Set up Supabase (manual)
 
 1. Create a project at supabase.com and wait for it to finish starting.
-2. SQL Editor: run `database/migrations/0001` to `0012` **in order**, then
-   `database/seeds/0001_interests.sql` and `database/seeds/0002_community_categories.sql`.
-3. Authentication → URL Configuration:
+2. Check the project's migration history before applying SQL. For a fresh database, run every
+   file in `database/migrations/` from `0001` through `0044` in ascending numeric order. For an
+   existing database, reconcile the migration history first and apply only changes confirmed to be
+   missing. Current remote status is unverified; the available project reports disagree on the
+   deployed migration names. Migration `0044` repairs trusted server-role SQL privileges without
+   changing data or disabling RLS.
+3. After the schema migrations, run the applicable SQL seeds from `database/seeds/`. The files are
+   documented as safe to rerun. Apply `0003_community_taxonomy.sql` after migrations `0031` and
+   `0032`.
+4. Authentication → URL Configuration:
    - Site URL: `http://localhost:5173`
    - Redirect URLs: `http://localhost:5173/auth/callback` and
      `http://localhost:5173/reset-password`
-4. Authentication → Providers → Email: keep **Confirm email** on. Set the minimum password length
+5. Authentication → Providers → Email: keep **Confirm email** on. Set the minimum password length
    to 8.
-5. Authentication → Email Templates: keep `{{ .ConfirmationURL }}` in the confirmation and reset
+6. Authentication → Email Templates: keep `{{ .ConfirmationURL }}` in the confirmation and reset
    emails. Make both mention Diaspora KE.
-6. Project Settings → API: copy the project URL, the publishable (anon) key and the secret
+7. Project Settings → API: copy the project URL, the publishable (anon) key and the secret
    (service role) key.
 
 Full details: `docs/authentication/EMAIL_VERIFICATION.md` and
@@ -148,7 +160,7 @@ Without Supabase keys the API still starts, but auth, profiles and interests ret
 | root     | `npm run dev`       | Start API and client together    |
 | root     | `npm run typecheck` | Type-check both packages         |
 | root     | `npm run build`     | Build both packages              |
-| root     | `npm test`          | Run backend tests                |
+| root     | `npm test`          | Run backend and frontend tests   |
 | backend  | `npm test`          | Backend Vitest suite             |
 | frontend | `npm test`          | Frontend validation tests        |
 | frontend | `npm run build`     | Type-check and build to `dist/`  |
@@ -172,7 +184,7 @@ Backend (`backend/.env`, secret values):
 | `FRONTEND_URL`              | Allowed CORS origin                                |
 | `SUPABASE_URL`              | Supabase project URL                               |
 | `SUPABASE_ANON_KEY`         | Publishable key, used to verify tokens             |
-| `SUPABASE_SERVICE_ROLE_KEY` | Secret key. Bypasses RLS. Never in the browser      |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only secret for trusted jobs and attachment signature checks; never in the browser |
 | `RESEND_API_KEY`            | Server-only Resend key (Phase 7)                   |
 
 Supabase renamed these keys: the anon key is now the "publishable" key (`sb_publishable_...`) and
@@ -235,15 +247,27 @@ Full reference: `docs/api/DISCOVERY_API.md` and `docs/api/COMMUNITY_API.md`.
 | `/profile/edit`, `/settings` | Signed in and verified |
 | `/communities/new`, `/communities/:id/edit`, `/communities/:id/manage` | Signed in and verified |
 
-## Progress
+Signed-in pages share `DashboardLayout` and its top-left navigation drawer. It uses the existing profile and
+authentication state, and filters administrative links by server-resolved permissions; route guards and the
+backend remain the authorization boundary. The drawer only links to destinations implemented in the app.
 
-- [x] Phase 1 – Foundation: API, client, first connection, docs
-- [ ] Phase 2 – Database foundation: only the Phase 3 tables exist; the rest is pending
-- [ ] Phase 3 – Authentication and profiles: code complete, live verification pending
-- [ ] Phase 4 – Discovery and communities: code complete and checked; live database tests pending
-- [ ] Phase 5 – Events and connections
-- [ ] Phase 6 – Messaging and safety
-- [ ] Phase 7 – Notifications and integration
-- [ ] Phase 8 – Final testing and release
+## Progress and verification
 
-Open work and blockers: `DEVELOPMENT_PROGRESS.md`.
+The app code and migrations cover the feature areas listed above. The dated project log in
+`DEVELOPMENT_PROGRESS.md` records migrations `0001`–`0029` applied to the named project and
+`0030` onward pending at its last update. That log also records remaining live RLS, email,
+responsive-browser, and acceptance checks. Reconfirm live state and update the log after running
+those checks; a migration file in this repository does not mean it has been applied remotely.
+
+Local checks:
+
+```bash
+npm run typecheck
+npm run build
+npm test
+```
+
+`npm test` runs both backend and frontend Vitest suites. Database SQL verification requires a
+disposable Supabase/Postgres environment with the Supabase roles, auth schema, and Storage schema;
+do not use the production project as a test database. Run the SQL checks in `database/tests/` and
+the phase-specific verification docs after applying migrations to that disposable target.

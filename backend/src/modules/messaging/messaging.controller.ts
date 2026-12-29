@@ -8,6 +8,9 @@ import type {
   MessageListQuery,
   SendMessageInput,
   StartConversationInput,
+  AddAttachmentInput,
+  VerifiedMembersQuery,
+  UpdatePrivacyInput,
 } from './messaging.validation.js';
 
 function currentUser(request: Request) {
@@ -60,6 +63,7 @@ export const sendMessage = asyncHandler(async (request: Request, response: Respo
     currentUser(request),
     idOf(request),
     input.content,
+    input.replyToMessageId,
   );
   response.status(201).json(success(message, 'Message sent'));
 });
@@ -73,4 +77,83 @@ export const deleteMessage = asyncHandler(async (request: Request, response: Res
   const { messageId } = request.params as { messageId: string };
   const result = await messagingService.deleteMessage(currentUser(request), messageId);
   response.json(success(result, 'Message removed'));
+});
+
+export const editMessage = asyncHandler(async (request: Request, response: Response) => {
+  const { messageId } = request.params as { messageId: string };
+  const input = request.body as { content: string };
+  const message = await messagingService.editMessage(currentUser(request), messageId, input.content);
+  response.json(success(message, 'Message updated'));
+});
+
+export const markMessageRead = asyncHandler(async (request: Request, response: Response) => {
+  const { messageId } = request.params as { messageId: string };
+  await messagingService.markMessageRead(currentUser(request), messageId);
+  response.json(success({ messageId }, 'Message marked as read'));
+});
+
+export const addAttachment = asyncHandler(async (request: Request, response: Response) => {
+  const conversationId = idOf(request);
+  const input = request.body as AddAttachmentInput;
+  const attachment = await messagingService.addMessageAttachment(
+    currentUser(request),
+    conversationId,
+    input.storagePath,
+    input.originalFilename,
+    input.mimeType,
+    input.fileSize,
+    input.caption,
+    input.replyToMessageId,
+  );
+  response.status(201).json(success(attachment, 'Attachment sent'));
+});
+
+export const getMessageReads = asyncHandler(async (request: Request, response: Response) => {
+  const { messageId } = request.params as { messageId: string };
+  const reads = await messagingService.getMessageReads(currentUser(request), messageId);
+  response.json(success(reads, 'Read receipts retrieved'));
+});
+
+export const getMessagingPrivacy = asyncHandler(async (request: Request, response: Response) => {
+  const userId = request.params.userId as string | undefined;
+  const privacy = await messagingService.getMessagingPrivacy(currentUser(request), userId);
+  response.json(success(privacy, 'Messaging privacy retrieved'));
+});
+
+export const updateMessagingPrivacy = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as UpdatePrivacyInput;
+  const privacy = await messagingService.updateMessagingPrivacy(
+    currentUser(request),
+    input.whoCanMessage,
+    input.showOnlineStatus,
+    input.showLastSeen,
+    input.enableReadReceipts,
+    input.allowAttachments,
+    input.allowMessageNotifications,
+  );
+  response.json(success(privacy, 'Messaging privacy updated'));
+});
+
+export const updatePresence = asyncHandler(async (request: Request, response: Response) => {
+  await messagingService.updatePresence(currentUser(request));
+  response.json(success({ ok: true }, 'Presence updated'));
+});
+
+export const discoverVerifiedMembers = asyncHandler(async (request: Request, response: Response) => {
+  const query = queryOf<VerifiedMembersQuery>(request);
+  const members = await messagingService.discoverVerifiedMembers(
+    currentUser(request),
+    query.q ?? null,
+    query.country ?? null,
+    query.city ?? null,
+    query.profession ?? null,
+    query.page,
+    query.limit ?? 20,
+  );
+  response.json(success(members, 'Verified members retrieved'));
+});
+
+export const getUnreadMessageCount = asyncHandler(async (request: Request, response: Response) => {
+  const count = await messagingService.getUnreadMessageCount(currentUser(request));
+  response.json(success({ count }, 'Unread message count retrieved'));
 });

@@ -37,7 +37,7 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
     setError(null);
     setNotice(null);
     setConfirmRemoval(false);
@@ -52,21 +52,23 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
       return;
     }
     setFile(picked);
-  }
+    if (!user) {
+      setError('Please sign in again before uploading a profile picture.');
+      setFile(null);
+      return;
+    }
 
-  async function handleUpload() {
-    if (!file || !user) return;
-    setError(null);
-    setNotice(null);
     setBusy(true);
     try {
-      const updated = await uploadAvatar(user.id, file);
+      const updated = await uploadAvatar(user.id, picked);
       onSaved(updated);
       setFile(null);
-      setNotice('Your profile picture was updated.');
+      setNotice('Your profile picture was uploaded.');
       if (inputRef.current) inputRef.current.value = '';
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The image could not be uploaded.');
+      setFile(null);
+      if (inputRef.current) inputRef.current.value = '';
     } finally {
       setBusy(false);
     }
@@ -128,16 +130,9 @@ export default function AvatarUploader({ profile, onSaved }: Props) {
             onClick={() => inputRef.current?.click()}
             disabled={busy}
           >
-            <Upload size={16} aria-hidden="true" />
-            Choose image
+            {busy ? <span className="spinner spinner-dark" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
+            {busy ? 'Uploading…' : profile.avatarUrl ? 'Update picture' : 'Choose picture'}
           </button>
-
-          {file ? (
-            <button type="button" className="btn btn-primary" onClick={handleUpload} disabled={busy}>
-              {busy ? <span className="spinner" aria-hidden="true" /> : null}
-              {busy ? 'Uploading…' : 'Upload picture'}
-            </button>
-          ) : null}
 
           {profile.avatarUrl && !confirmRemoval ? (
             <button

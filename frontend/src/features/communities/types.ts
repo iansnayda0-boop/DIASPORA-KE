@@ -1,6 +1,6 @@
 export type CommunityVisibility = 'PUBLIC' | 'PRIVATE';
 export type CommunityJoinPolicy = 'OPEN' | 'APPROVAL' | 'INVITE_ONLY';
-export type MembershipRole = 'OWNER' | 'ORGANISER' | 'MEMBER';
+export type MembershipRole = 'OWNER' | 'ORGANISER' | 'COMMUNITY_ADMIN' | 'MODERATOR' | 'MEMBER';
 export type MembershipStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REMOVED' | 'LEFT';
 export type CommunitySort = 'recent' | 'name' | 'popular';
 

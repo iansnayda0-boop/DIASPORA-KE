@@ -184,6 +184,46 @@ export default function ReportReview() {
               Mark {REPORT_STATUS_LABELS[status].toLowerCase()}
             </button>
           ))}
+          {detail.target.type === 'EVENT' ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy || !detail.canReview}
+                onClick={() => {
+                  const reason = window.prompt('Reason for hiding this event (3 to 500 characters):');
+                  if (!reason || reason.trim().length < 3) return;
+                  void run(
+                    () =>
+                      moderationService
+                        .setEventHidden(detail.target.id, true, reason.trim())
+                        .then(() => moderationService.getReport(id)),
+                    'Event hidden from members.',
+                  );
+                }}
+              >
+                Hide event
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy || !detail.canReview}
+                onClick={() => {
+                  const reason = window.prompt('Reason for restoring this event (3 to 500 characters):');
+                  if (!reason || reason.trim().length < 3) return;
+                  void run(
+                    () =>
+                      moderationService
+                        .setEventHidden(detail.target.id, false, reason.trim())
+                        .then(() => moderationService.getReport(id)),
+                    'Event restored.',
+                  );
+                }}
+              >
+                Restore event
+              </button>
+            </>
+          ) : null}
           <button
             type="button"
             className="btn btn-primary"

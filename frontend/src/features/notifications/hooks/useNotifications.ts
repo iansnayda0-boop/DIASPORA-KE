@@ -61,9 +61,28 @@ export function useNotifications({
     announceNotificationsChanged();
   }, []);
 
+  const markUnread = useCallback(async (id: string) => {
+    const updated = await notificationService.markNotificationUnread(id);
+    setItems((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, isRead: false, readAt: updated.readAt } : item,
+      ),
+    );
+    announceNotificationsChanged();
+  }, []);
+
   const markAllRead = useCallback(async () => {
     await notificationService.markAllNotificationsRead();
     setItems((current) => current.map((item) => ({ ...item, isRead: true })));
+    announceNotificationsChanged();
+  }, []);
+
+  const clearAll = useCallback(async () => {
+    await notificationService.clearAllNotifications();
+    setItems([]);
+    setPagination((current) =>
+      current ? { ...current, total: 0, totalPages: 0, hasMore: false } : current,
+    );
     announceNotificationsChanged();
   }, []);
 
@@ -81,5 +100,5 @@ export function useNotifications({
     [],
   );
 
-  return { items, pagination, loading, error, reload: load, markRead, markAllRead, remove };
+  return { items, pagination, loading, error, reload: load, markRead, markUnread, markAllRead, clearAll, remove };
 }

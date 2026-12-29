@@ -4,6 +4,7 @@ import { validateBody, validateParams } from '../../middleware/validateRequest.j
 import {
   avatarPathSchema,
   profileIdSchema,
+  updateInterestsSchema,
   updatePrivacySchema,
   updateProfileSchema,
 } from './profile.validation.js';
@@ -13,6 +14,7 @@ import {
   getProfileById,
   removeMyAvatar,
   setMyAvatar,
+  updateMyInterests,
   updateMyPrivacy,
   updateMyProfile,
 } from './profile.controller.js';
@@ -28,6 +30,12 @@ profilesRouter.patch(
   requireVerifiedEmail(),
   validateBody(updateProfileSchema),
   updateMyProfile,
+);
+profilesRouter.put(
+  '/me/interests',
+  requireVerifiedEmail(),
+  validateBody(updateInterestsSchema),
+  updateMyInterests,
 );
 profilesRouter.patch(
   '/me/privacy',

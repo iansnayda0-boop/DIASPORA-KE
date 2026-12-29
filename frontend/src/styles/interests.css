@@ -1,0 +1,222 @@
+/* Profile interests manager. */
+
+.interests-manager {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.interests-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.interests-heading h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.2rem;
+}
+
+.interests-selected {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.interests-selected-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.interests-selected-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.interest-chips {
+  margin-top: 0.1rem;
+}
+
+.interest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-right: 0.3rem;
+}
+
+.interest-chip-custom {
+  background: rgba(16, 136, 79, 0.1);
+  border-color: rgba(16, 136, 79, 0.35);
+}
+
+.interest-chip small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--brand-emerald);
+}
+
+.interest-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.interest-chip-remove:hover,
+.interest-chip-remove:focus-visible {
+  background: var(--surface-card);
+  color: var(--danger);
+}
+
+.interests-search {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.interests-search input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 0.55rem 0.7rem 0.55rem 2rem;
+  background: var(--surface-card);
+  color: var(--text-charcoal);
+  font: inherit;
+}
+
+.interest-categories {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.interest-category {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  overflow: hidden;
+}
+
+.interest-category-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: none;
+  background: var(--surface-muted);
+  color: var(--brand-forest);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.interest-category-toggle small {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.interest-option-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  list-style: none;
+}
+
+.interest-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text-charcoal);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.interest-option:hover,
+.interest-option:focus-visible {
+  border-color: var(--brand-emerald);
+}
+
+.interest-option.is-selected {
+  border-color: var(--brand-emerald);
+  background: rgba(16, 136, 79, 0.1);
+  color: var(--brand-forest);
+  font-weight: 600;
+}
+
+.interest-option-check {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  background: var(--surface-card);
+  color: #fff;
+}
+
+.interest-option.is-selected .interest-option-check {
+  border-color: var(--brand-emerald);
+  background: var(--brand-emerald);
+}
+
+.interests-custom {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.25rem;
+}
+
+.interests-custom-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.interests-custom-row input {
+  flex: 1 1 220px;
+  min-height: 42px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 0.55rem 0.7rem;
+  background: var(--surface-card);
+  color: var(--text-charcoal);
+  font: inherit;
+}
+
+.interests-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .interests-heading {
+    flex-direction: column;
+  }
+
+  .interests-custom-row {
+    flex-direction: column;
+  }
+
+  .interests-custom-row .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

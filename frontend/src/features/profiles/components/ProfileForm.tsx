@@ -5,15 +5,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import Alert from '../../../components/feedback/Alert';
 import TextField from '../../../components/ui/TextField';
 import { ApiError } from '../../../services/api';
-import type { Interest, OwnProfile, UpdateProfileInput } from '../../../types';
+import type { OwnProfile, UpdateProfileInput } from '../../../types';
 import { updateMyProfile } from '../services/profileService';
-import { MAX_INTERESTS, profileFormSchema, type ProfileFormValues } from '../validation/profileSchemas';
+import { profileFormSchema, type ProfileFormValues } from '../validation/profileSchemas';
 import '../../../styles/forms.css';
 import '../../../styles/profile.css';
 
 interface Props {
   profile: OwnProfile;
-  interests: Interest[];
   onSaved: (profile: OwnProfile) => void;
 }
 
@@ -27,7 +26,7 @@ function fieldErrorsFrom(caught: unknown): { field: string; message: string }[] 
   return [];
 }
 
-export default function ProfileForm({ profile, interests, onSaved }: Props) {
+export default function ProfileForm({ profile, onSaved }: Props) {
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -46,7 +45,8 @@ export default function ProfileForm({ profile, interests, onSaved }: Props) {
       cityOfResidence: profile.cityOfResidence ?? '',
       occupation: profile.occupation ?? '',
       bio: profile.bio ?? '',
-      interestIds: profile.interests.map((interest) => interest.id),
+      languages: (profile.languages ?? []).join(', '),
+      skills: (profile.skills ?? []).join(', '),
     },
   });
 
@@ -71,7 +71,14 @@ export default function ProfileForm({ profile, interests, onSaved }: Props) {
       cityOfResidence: values.cityOfResidence,
       occupation: values.occupation.trim() === '' ? null : values.occupation,
       bio: values.bio.trim() === '' ? null : values.bio,
-      interestIds: values.interestIds,
+      languages: values.languages
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+      skills: values.skills
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
     };
 
     try {
@@ -85,7 +92,8 @@ export default function ProfileForm({ profile, interests, onSaved }: Props) {
         cityOfResidence: updated.cityOfResidence ?? '',
         occupation: updated.occupation ?? '',
         bio: updated.bio ?? '',
-        interestIds: updated.interests.map((interest) => interest.id),
+        languages: (updated.languages ?? []).join(', '),
+        skills: (updated.skills ?? []).join(', '),
       });
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'USERNAME_TAKEN') {
@@ -156,6 +164,23 @@ export default function ProfileForm({ profile, interests, onSaved }: Props) {
         {...register('occupation')}
       />
 
+      <div className="form-row">
+        <TextField
+          label="Languages (optional)"
+          placeholder="English, Swahili, French"
+          hint="Separate languages with commas."
+          error={errors.languages?.message}
+          {...register('languages')}
+        />
+        <TextField
+          label="Skills (optional)"
+          placeholder="Nursing, Project management"
+          hint="Separate skills with commas."
+          error={errors.skills?.message}
+          {...register('skills')}
+        />
+      </div>
+
       <div className="field">
         <label className="field-label" htmlFor="bio">
           Short introduction (optional)
@@ -175,24 +200,6 @@ export default function ProfileForm({ profile, interests, onSaved }: Props) {
         ) : (
           <p className="field-hint">Up to 500 characters.</p>
         )}
-      </div>
-
-      <div className="field">
-        <span className="field-label">Interests</span>
-        <p className="field-hint">Choose up to {MAX_INTERESTS}. These help members find you.</p>
-        <div className="interest-grid">
-          {interests.map((interest) => (
-            <label key={interest.id} className="checkbox-row">
-              <input type="checkbox" value={interest.id} {...register('interestIds')} />
-              <span>{interest.name}</span>
-            </label>
-          ))}
-        </div>
-        {errors.interestIds ? (
-          <p className="field-error" role="alert">
-            {errors.interestIds.message}
-          </p>
-        ) : null}
       </div>
 
       <div className="form-actions">

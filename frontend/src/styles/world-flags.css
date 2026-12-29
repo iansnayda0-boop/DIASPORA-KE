@@ -1,0 +1,91 @@
+/* Homepage world flags strip. */
+
+.world-flags {
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-card);
+  padding: 0.65rem 0;
+  overflow: hidden;
+}
+
+.world-flags-viewport {
+  width: 100%;
+  overflow: hidden;
+}
+
+.world-flags-track {
+  display: flex;
+  width: max-content;
+  animation: world-flags-move 240s linear infinite;
+  will-change: transform;
+}
+
+.world-flags-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: none;
+  margin: 0;
+  padding: 0 0.325rem;
+  list-style: none;
+}
+
+.world-flag {
+  flex: none;
+  line-height: 0;
+}
+
+.world-flag img {
+  display: block;
+  width: 44px;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  user-select: none;
+}
+
+/* The duplicated track travels from left to right. At -50% the second copy is
+   in view; at 0% the first copy is in view. The loop restart shows the same
+   frame, so there is no jump and no blank space. */
+@keyframes world-flags-move {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .world-flags {
+    padding: 0.5rem 0;
+  }
+
+  .world-flags-copy {
+    gap: 0.5rem;
+  }
+
+  .world-flag img {
+    width: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-flags-track {
+    animation: none;
+    transform: none;
+    width: auto;
+  }
+
+  .world-flags-viewport {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .world-flags-copy[aria-hidden='true'] {
+    display: none;
+  }
+}

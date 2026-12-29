@@ -5,12 +5,17 @@ import { validateBody, validateParams, validateQuery } from '../../middleware/va
 import {
   accountStatusSchema,
   adminProfileUpdateSchema,
+  adminEventParamsSchema,
   adminUserParamsSchema,
   assignRoleSchema,
   communityCategorySlugParamsSchema,
   communitySubcategoryIdParamsSchema,
+  deactivateUserSchema,
+  eventCategorySlugParamsSchema,
   paginationQuerySchema,
   reorderCommunityCategoriesSchema,
+  saveEventCategorySchema,
+  setEventFeaturedSchema,
   roleParamsSchema,
   saveCommunityCategorySchema,
   saveCommunitySubcategorySchema,
@@ -18,6 +23,7 @@ import {
   saveRoleSchema,
   setRolePermissionsSchema,
   updateCommunityCategorySchema,
+  updateEventCategorySchema,
   updateRoleSchema,
   userDirectoryQuerySchema,
 } from './admin.validation.js';
@@ -25,11 +31,15 @@ import {
   assignRole,
   createCommunityCategory,
   createCommunitySubcategory,
+  createEventCategory,
   createRole,
+  deactivateUser,
   deleteRole,
   getOverview,
   getRoleHistory,
+  getUserDetail,
   listCommunityCategories,
+  listEventCategories,
   listAudit,
   reorderCommunityCategories,
   listRestrictions,
@@ -37,8 +47,10 @@ import {
   listUsers,
   savePermission,
   setAccountStatus,
+  setEventFeatured,
   updateCommunityCategory,
   updateCommunitySubcategory,
+  updateEventCategory,
   updateProfile,
   setRolePermissions,
   updateRole,
@@ -49,6 +61,19 @@ export const adminRouter = Router();
 adminRouter.use(authenticate());
 adminRouter.get('/overview', authorizePermission('users.view'), getOverview);
 adminRouter.get('/users', authorizePermission('users.view'), validateQuery(userDirectoryQuerySchema), listUsers);
+adminRouter.get(
+  '/users/:id',
+  authorizePermission('users.view'),
+  validateParams(adminUserParamsSchema),
+  getUserDetail,
+);
+adminRouter.delete(
+  '/users/:id',
+  authorizePermission('users.delete'),
+  validateParams(adminUserParamsSchema),
+  validateBody(deactivateUserSchema),
+  deactivateUser,
+);
 adminRouter.get(
   '/users/:id/role-history',
   authorizePermission('roles.view'),
@@ -151,4 +176,30 @@ adminRouter.post(
   authorizePermission('communities.categories'),
   validateBody(reorderCommunityCategoriesSchema),
   reorderCommunityCategories,
+);
+
+adminRouter.get(
+  '/event-categories',
+  authorizePermission('events.manage'),
+  listEventCategories,
+);
+adminRouter.post(
+  '/event-categories',
+  authorizePermission('events.manage'),
+  validateBody(saveEventCategorySchema),
+  createEventCategory,
+);
+adminRouter.patch(
+  '/event-categories/:slug',
+  authorizePermission('events.manage'),
+  validateParams(eventCategorySlugParamsSchema),
+  validateBody(updateEventCategorySchema),
+  updateEventCategory,
+);
+adminRouter.patch(
+  '/events/:id/featured',
+  authorizePermission('events.manage'),
+  validateParams(adminEventParamsSchema),
+  validateBody(setEventFeaturedSchema),
+  setEventFeatured,
 );

@@ -3,6 +3,7 @@ import { requireSupabase, supabase } from '../../../services/supabase';
 import type {
   Interest,
   OwnProfile,
+  UpdateInterestsInput,
   UpdatePrivacyInput,
   UpdateProfileInput,
   VisibleProfile,
@@ -24,6 +25,14 @@ export function getMyProfile(): Promise<OwnProfile> {
 
 export function updateMyProfile(input: UpdateProfileInput): Promise<OwnProfile> {
   return apiRequest<OwnProfile>('/profiles/me', { method: 'PATCH', body: input, auth: true });
+}
+
+export function updateMyInterests(input: UpdateInterestsInput): Promise<OwnProfile> {
+  return apiRequest<OwnProfile>('/profiles/me/interests', {
+    method: 'PUT',
+    body: input,
+    auth: true,
+  });
 }
 
 export function updateMyPrivacy(input: UpdatePrivacyInput): Promise<OwnProfile> {
@@ -50,7 +59,44 @@ export function validateAvatarFile(file: File): string | null {
   if (file.size > AVATAR_MAX_BYTES) {
     return 'The image is larger than 5 MB. Choose a smaller file.';
   }
+  if (file.size === 0) {
+    return 'The selected image is empty.';
+  }
   return null;
+}
+
+async function validateAvatarContent(file: File): Promise<void> {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng =
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e &&
+    bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a &&
+    bytes[6] === 0x1a && bytes[7] === 0x0a;
+  const isWebp =
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 &&
+    bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 &&
+    bytes[10] === 0x42 && bytes[11] === 0x50;
+  if (!isJpeg && !isPng && !isWebp) {
+    throw new Error('The image appears to be corrupted or is not a supported image.');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        if (image.naturalWidth < 1 || image.naturalHeight < 1) {
+          reject(new Error('The image has invalid dimensions.'));
+        } else {
+          resolve();
+        }
+      };
+      image.onerror = () => reject(new Error('The image appears to be corrupted.'));
+      image.src = objectUrl;
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 /**
@@ -63,6 +109,7 @@ export async function uploadAvatar(userId: string, file: File): Promise<OwnProfi
 
   const problem = validateAvatarFile(file);
   if (problem) throw new Error(problem);
+  await validateAvatarContent(file);
 
   const extension = EXTENSIONS[file.type] ?? 'bin';
   const path = `${userId}/avatar-${Date.now()}.${extension}`;
@@ -85,19 +132,9 @@ export async function uploadAvatar(userId: string, file: File): Promise<OwnProfi
       auth: true,
     });
   } catch (caught) {
-    // The profile was not updated, so remove the file we just uploaded.
-    try {
-      const { error: cleanupError } = await supabase.storage.from(AVATAR_BUCKET).remove([path]);
-      if (cleanupError) {
-        console.error('[profiles] could not remove rejected avatar upload', {
-          message: cleanupError.message,
-        });
-      }
-    } catch (cleanupError) {
-      console.error('[profiles] could not remove rejected avatar upload', {
-        message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
-      });
-    }
+    // The server may have committed the profile reference before a response or
+    // follow-up read failed. Deleting here could leave the profile pointing at
+    // a missing image. Leave unreferenced uploads for safe storage maintenance.
     throw caught;
   }
 }

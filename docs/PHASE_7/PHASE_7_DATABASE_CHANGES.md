@@ -4,14 +4,17 @@
 
 `database/migrations/0030_phase7_notifications.sql`
 
-Status: **generated, not applied.** The coding environment has no authorised
-access to the Supabase project. No claim is made that the migration was
-executed. Apply it in the Supabase SQL editor (or with the Supabase CLI /
-psql), then run the verification queries below.
+Status: **applied and verified** on the hosted Diaspora KE Supabase project.
+Migration `0030_phase7_notifications` was recorded as version
+`20261228203847`. Follow-up migration
+`0033_phase7_notification_rls_initplan` was recorded as version
+`20261228204130` to preserve the same ownership checks while evaluating
+`auth.uid()` once per statement.
 
-The migration is guarded and can be re-run safely (`if not exists`, `drop
-policy if exists`). It does not touch or drop any existing table, row or
-policy from migrations `0001`–`0029`.
+The migration is guarded against duplicate objects (`if not exists`, `drop
+policy if exists`). It does not touch or drop any existing table or row from
+migrations `0001`–`0029`. If `0030` is rerun after `0033`, rerun `0033` afterward
+to restore the optimized policy expressions.
 
 ## 2. What the migration adds
 
@@ -77,7 +80,7 @@ Indexes: unique `notification_id`, unique `dedupe_key`, queue index
 
 | Table | RLS | Grants to `authenticated` | Policies |
 | --- | --- | --- | --- |
-| `notifications` | enabled | `select`; `update (read_at, deleted_at)` only | read own; update own (`user_id = auth.uid()`). No insert, no hard delete. |
+| `notifications` | enabled | `select`; `update (read_at, deleted_at)` only | read own; update own (`user_id = (select auth.uid())`). No insert, no hard delete. |
 | `notification_preferences` | enabled | `select, insert, update` | read own; insert own; update own |
 | `notification_email_outbox` | enabled | none | none (service role only) |
 
@@ -92,16 +95,34 @@ Effect:
   event, message, post or membership is never touched.
 - No client can read or change email delivery records.
 
-## 4. Apply steps
+## 4. Deployment and verification
 
-1. Confirm the project has migrations `0001`–`0029` applied.
-2. Open Supabase Dashboard → SQL Editor (or use `supabase db push`).
-3. Paste and run `database/migrations/0030_phase7_notifications.sql`.
-4. Run the verification queries below.
-5. Run the two-user RLS check in
+The hosted project was missing the notification tables because migration `0030`
+had not been applied. The existing additive migration was applied without
+changing or deleting existing application data. The hosted database currently
+records migrations `0030` and `0033`; community migrations `0031` and `0032`
+were not applied as part of this notification fix.
+
+For another environment, apply the numbered migration files in order. The
+notification follow-up `0033` depends on `0030` and optimizes its policies.
+Then run the verification queries below.
+
+The verified client privileges are:
+
+- `anon` cannot read notifications.
+- `authenticated` can read only RLS-filtered notifications and can update only
+  `read_at` and `deleted_at`.
+- `authenticated` cannot change notification content or read the email outbox.
+- Notification preference access is limited to the caller's own row by RLS.
+
+Realtime publication membership is not enabled. The unread badge uses the
+existing 60-second polling fallback; the notification list refreshes on its
+existing actions or when reopened/reloaded. No Realtime behavior is claimed.
+
+For a complete two-user behavioral check, run the two-user RLS check in
    `docs/PHASE_7/VERIFICATION/phase7_rls_verify.sql` (as separate signed-in
-   users, not the service role).
-6. Record the result in `docs/PHASE_7/PHASE_7_TEST_REPORT.md`.
+   users, not the service role). Record the result in
+   `docs/PHASE_7/PHASE_7_TEST_REPORT.md`.
 
 ## 5. Verification queries
 

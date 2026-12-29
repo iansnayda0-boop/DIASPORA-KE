@@ -1,20 +1,28 @@
 export type EventFormat = 'PHYSICAL' | 'ONLINE' | 'HYBRID';
 export type EventVisibility = 'PUBLIC' | 'PRIVATE' | 'COMMUNITY';
 export type EventStatus = 'PUBLISHED' | 'CANCELLED';
-export type EventSort = 'soonest' | 'recent' | 'dateAsc' | 'dateDesc';
+export type EventSort = 'soonest' | 'recent' | 'dateAsc' | 'dateDesc' | 'popular' | 'featured';
 export type RsvpStatus = 'GOING' | 'CANCELLED';
+export type EventRegistrationStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'WAITLISTED'
+  | 'CANCELLED'
+  | 'REJECTED';
 
-export interface EventCategory { slug: string; name: string; }
-
-export interface EventPerson { userId: string; displayName: string; username: string | null; avatarUrl: string | null; }
-
-export interface EventCommunityRef { id: string; name: string; slug: string; visibility: 'PUBLIC' | 'PRIVATE'; }
-
-export interface EventVenue { name: string; location: string; country: string; city: string; }
-
-export interface EventOnline { platform: string | null; meetingUrl: string | null; joiningInstructions: string | null; }
-
-export interface EventViewer { isOrganizer: boolean; canManage: boolean; rsvpStatus: RsvpStatus | null; isFull: boolean; }
+export interface EventCategory { slug: string; name: string }
+export interface EventPerson { userId: string; displayName: string; username: string | null; avatarUrl: string | null }
+export interface EventCommunityRef { id: string; name: string; slug: string; visibility: 'PUBLIC' | 'PRIVATE' }
+export interface EventVenue { name: string; location: string; country: string; city: string }
+export interface EventOnline { platform: string | null; meetingUrl: string | null; joiningInstructions: string | null }
+export interface EventViewer {
+  isOrganizer: boolean;
+  canManage: boolean;
+  rsvpStatus: RsvpStatus | null;
+  registrationStatus: EventRegistrationStatus | null;
+  isFull: boolean;
+  isSaved: boolean;
+}
 
 export interface EventSummary {
   id: string;
@@ -35,6 +43,10 @@ export interface EventSummary {
   online: EventOnline;
   maximumCapacity: number | null;
   registrationDeadline: string | null;
+  registrationRequiresApproval: boolean;
+  waitlistEnabled: boolean;
+  isFeatured: boolean;
+  hiddenByModeration: boolean;
   attendeeCount: number;
   posterUrl: string | null;
   coverUrl: string | null;
@@ -44,7 +56,16 @@ export interface EventSummary {
   viewer: EventViewer;
 }
 
-export interface EventPage { items: EventSummary[]; pagination: { page: number; limit: number; total: number; totalPages: number }; }
+export interface EventAnnouncement {
+  id: string;
+  eventId: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  author: EventPerson;
+}
+
+export interface EventPage { items: EventSummary[]; pagination: { page: number; limit: number; total: number; totalPages: number } }
 
 export interface AttendeeView {
   userId: string;
@@ -54,16 +75,23 @@ export interface AttendeeView {
   country: string | null;
   city: string | null;
   occupation: string | null;
-  status: RsvpStatus;
+  status: EventRegistrationStatus;
   rsvpAt: string;
 }
 
-export interface AttendeePage { items: AttendeeView[]; page: number; limit: number; hasMore: boolean; }
+export interface AttendeePage { items: AttendeeView[]; page: number; limit: number; hasMore: boolean }
 
-export interface MyEventsView { organising: EventSummary[]; attending: EventSummary[]; past: EventSummary[]; cancelled: EventSummary[]; }
+export interface MyEventsView {
+  organising: EventSummary[];
+  attending: EventSummary[];
+  pending: EventSummary[];
+  waitlisted: EventSummary[];
+  past: EventSummary[];
+  cancelled: EventSummary[];
+}
 
-export interface EventFilterValue { value: string; label: string; count: number; }
-export interface EventCityFilterValue extends EventFilterValue { country: string | null; }
+export interface EventFilterValue { value: string; label: string; count: number }
+export interface EventCityFilterValue extends EventFilterValue { country: string | null }
 
 export interface EventFilters {
   q?: string;
@@ -100,11 +128,12 @@ export interface CreateEventInput {
   joiningInstructions?: string | null;
   maximumCapacity?: number | null;
   registrationDeadline?: string | null;
+  registrationRequiresApproval?: boolean;
+  waitlistEnabled?: boolean;
 }
 
 export type UpdateEventInput = Partial<CreateEventInput>;
-
-export interface EventImageInput { kind: 'poster' | 'cover'; path: string; }
+export interface EventImageInput { kind: 'poster' | 'cover'; path: string }
 
 export const EVENT_PAGE_SIZE = 12;
 export const ATTENDEE_PAGE_SIZE = 20;

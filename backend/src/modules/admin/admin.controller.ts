@@ -7,10 +7,13 @@ import type {
   AccountStatusInput,
   AdminProfileUpdateInput,
   AssignRoleInput,
+  DeactivateUserInput,
   ReorderCommunityCategoriesInput,
   SaveCommunityCategoryInput,
   SaveCommunitySubcategoryInput,
+  SaveEventCategoryInput,
   UpdateCommunityCategoryInput,
+  UpdateEventCategoryInput,
   SavePermissionInput,
   SaveRoleInput,
   SetRolePermissionsInput,
@@ -34,6 +37,21 @@ function query<T>(request: Request): T {
 export const listUsers = asyncHandler(async (request: Request, response: Response) => {
   const result = await adminService.listUsers(currentUser(request), query<UserDirectoryQuery>(request));
   response.json(success(result, 'User directory'));
+});
+
+export const getUserDetail = asyncHandler(async (request: Request, response: Response) => {
+  const detail = await adminService.getUserDetail(currentUser(request), param(request, 'id'));
+  response.json(success(detail, 'User details'));
+});
+
+export const deactivateUser = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as DeactivateUserInput;
+  const result = await adminService.deactivateUser(
+    currentUser(request),
+    param(request, 'id'),
+    input.reason,
+  );
+  response.json(success(result, 'Account deactivated'));
 });
 
 export const listRoles = asyncHandler(async (request: Request, response: Response) => {
@@ -125,6 +143,31 @@ export const getOverview = asyncHandler(async (request: Request, response: Respo
 export const listRestrictions = asyncHandler(async (request: Request, response: Response) => {
   const restrictions = await adminService.listRestrictions(currentUser(request));
   response.json(success(restrictions, 'Active account restrictions'));
+});
+
+export const listEventCategories = asyncHandler(async (request: Request, response: Response) => {
+  const result = await adminService.listEventCategories(currentUser(request));
+  response.json(success(result, 'Event categories'));
+});
+
+export const createEventCategory = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as SaveEventCategoryInput & { slug: string };
+  const result = await adminService.saveEventCategory(currentUser(request), input.slug, input, true);
+  response.status(201).json(success(result, 'Event category created'));
+});
+
+export const updateEventCategory = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as UpdateEventCategoryInput;
+  const slug = (request.params as { slug: string }).slug;
+  const result = await adminService.saveEventCategory(currentUser(request), slug, input, false);
+  response.json(success(result, 'Event category updated'));
+});
+
+export const setEventFeatured = asyncHandler(async (request: Request, response: Response) => {
+  const { id } = request.params as { id: string };
+  const { featured } = request.body as { featured: boolean };
+  const result = await adminService.setEventFeatured(currentUser(request), id, featured);
+  response.json(success(result, 'Event feature setting updated'));
 });
 
 export const listCommunityCategories = asyncHandler(async (request: Request, response: Response) => {

@@ -10,7 +10,11 @@ Date: 28 December 2026
 | Backend tests | `npm test -w backend` | **16 files, 196 tests passed** |
 | Frontend type check | `npm run typecheck -w frontend` | Passed (exit 0) |
 | Frontend tests | `npm test -w frontend` | **6 files, 39 tests passed** |
-| Frontend production build | `npm run build -w frontend` | Passed; existing chunk-size warning only (789 kB JS / 45 kB CSS) |
+| Frontend production build | `npm run build -w frontend` | Passed; existing chunk-size warning (797.37 kB JS / 49.90 kB CSS) |
+| Hosted notification schema | Supabase catalog queries | Passed: all 3 tables exist with RLS enabled, expected policies and indexes |
+| Hosted notification privileges | `has_table_privilege` / `has_column_privilege` | Passed: anonymous access denied; authenticated notification updates limited to read/delete timestamps; outbox inaccessible |
+| Hosted migration history | `supabase_migrations.schema_migrations` | Passed: `0030_phase7_notifications` (`20261228203847`) and `0033_phase7_notification_rls_initplan` (`20261228204130`) recorded |
+| Supabase advisors | Security and performance advisors | No notification policy-per-row `auth.uid()` finding after `0033`; outbox no-policy notice is intentional default-deny; newly created indexes are unused until workload |
 
 New Phase 7 tests:
 
@@ -46,18 +50,22 @@ frontend).
 
 ## 3. What was **not** run, and why
 
-These require the live Supabase project, real credentials, or a browser. They
-were not available here. No claim is made that they passed.
+The hosted schema was accessible for migration and catalog verification.
+Remaining checks require signed-in test accounts, a configured email provider,
+or a browser session; those were not available here. No claim is made that
+those checks passed.
 
 | Check | Status | How to run |
 | --- | --- | --- |
-| Apply migration `0030` | **Not applied** | Run SQL in Supabase SQL editor (see `PHASE_7_DATABASE_CHANGES.md`) |
-| RLS policies with two authenticated users | **Not run** | Run `docs/PHASE_7/VERIFICATION/phase7_rls_verify.sql` per user |
+| Apply migration `0030` | **Passed** | Applied to hosted project; see `PHASE_7_DATABASE_CHANGES.md` |
+| Optimize notification RLS predicates (`0033`) | **Passed** | Applied to hosted project; checks still use `user_id = (select auth.uid())` |
+| RLS policies with two authenticated users | **Not run** | Catalog, RLS status, and grants were checked; run `docs/PHASE_7/VERIFICATION/phase7_rls_verify.sql` per user for behavioral isolation |
 | Two-account integration journey (connection, community, event, message, preferences) | **Not run** | Manual API/browser journey below |
 | Live Resend delivery (recipient, subject, template, link) | **Not run** | Configure Resend test sender; create one notification; run `emails:dispatch`; inspect dashboard |
 | Retry/failure live check | **Not run** | Use invalid key or disconnected network for one pass; inspect outbox counts |
 | Responsive browser review and screenshots | **Not run** (no browser available) | Capture at the listed viewports and save into `docs/PHASE_7/VERIFICATION/screenshots/` |
 | Existing Phase 1–6 live regression | **Not run** | Repeat key flows after migration |
+| Supabase Realtime notifications | **Not enabled** | Unread badge retains the 60-second polling fallback; the open list refreshes on actions or reload. Realtime publication membership is absent. |
 
 ## 4. Live two-account journey (to run after migration)
 

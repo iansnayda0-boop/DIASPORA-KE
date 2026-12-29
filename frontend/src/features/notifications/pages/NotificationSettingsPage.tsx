@@ -156,7 +156,7 @@ export default function NotificationSettingsPage() {
           </fieldset>
 
           <p className="field-hint">
-            Account safety notices, such as a change to your account status, are always sent and cannot be
+            In-app notifications appear in the bell and this page. Email notifications use the email delivery service when it is configured; browser push notifications are not available yet. Account safety notices, such as a change to your account status, are always sent and cannot be
             turned off. They never include private message content or moderation notes.
           </p>
 

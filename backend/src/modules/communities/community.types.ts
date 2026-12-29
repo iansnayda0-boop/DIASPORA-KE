@@ -4,7 +4,7 @@ export type CommunityVisibility = (typeof COMMUNITY_VISIBILITIES)[number];
 export const COMMUNITY_JOIN_POLICIES = ['OPEN', 'APPROVAL', 'INVITE_ONLY'] as const;
 export type CommunityJoinPolicy = (typeof COMMUNITY_JOIN_POLICIES)[number];
 
-export const MEMBERSHIP_ROLES = ['OWNER', 'ORGANISER', 'MEMBER'] as const;
+export const MEMBERSHIP_ROLES = ['OWNER', 'ORGANISER', 'COMMUNITY_ADMIN', 'MODERATOR', 'MEMBER'] as const;
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
 
 export const MEMBERSHIP_STATUSES = [
@@ -13,6 +13,7 @@ export const MEMBERSHIP_STATUSES = [
   'REJECTED',
   'REMOVED',
   'LEFT',
+  'SUSPENDED',
 ] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 

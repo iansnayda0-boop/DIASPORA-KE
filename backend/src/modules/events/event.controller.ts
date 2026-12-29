@@ -6,6 +6,7 @@ import * as eventService from './event.service.js';
 import type {
   AttendeesQuery,
   CreateEventInput,
+  EventAnnouncementInput,
   EventImageInput,
   EventQuery,
   UpdateEventInput,
@@ -80,6 +81,32 @@ export const listAttendees = asyncHandler(async (request: Request, response: Res
   response.json(success(page, 'Event attendees'));
 });
 
+export const reviewRegistration = asyncHandler(async (request: Request, response: Response) => {
+  const { userId } = request.params as { userId: string };
+  const { decision } = request.body as { decision: 'APPROVE' | 'REJECT' };
+  const attendee = await eventService.reviewRegistration(
+    currentUser(request),
+    idOf(request),
+    userId,
+    decision,
+  );
+  response.json(success(attendee, 'Registration reviewed'));
+});
+
+export const listAnnouncements = asyncHandler(async (request: Request, response: Response) => {
+  const announcements = await eventService.listAnnouncements(currentUser(request), idOf(request));
+  response.json(success(announcements, 'Event announcements'));
+});
+
+export const createAnnouncement = asyncHandler(async (request: Request, response: Response) => {
+  const announcement = await eventService.createAnnouncement(
+    currentUser(request),
+    idOf(request),
+    request.body as EventAnnouncementInput,
+  );
+  response.status(201).json(success(announcement, 'Announcement posted'));
+});
+
 export const listCategories = asyncHandler(async (request: Request, response: Response) => {
   const categories = await eventService.listCategories(currentUser(request));
   response.json(success(categories, 'Event categories'));
@@ -94,6 +121,16 @@ export const getCities = asyncHandler(async (request: Request, response: Respons
   const { country } = queryOf<{ country?: string }>(request);
   const cities = await eventService.listCities(currentUser(request), country);
   response.json(success(cities, 'Event cities'));
+});
+
+export const saveEvent = asyncHandler(async (request: Request, response: Response) => {
+  const event = await eventService.setEventSaved(currentUser(request), idOf(request), true);
+  response.json(success(event, 'Event saved'));
+});
+
+export const unsaveEvent = asyncHandler(async (request: Request, response: Response) => {
+  const event = await eventService.setEventSaved(currentUser(request), idOf(request), false);
+  response.json(success(event, 'Event removed from saved'));
 });
 
 export const setImage = asyncHandler(async (request: Request, response: Response) => {

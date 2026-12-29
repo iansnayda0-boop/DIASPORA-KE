@@ -94,6 +94,27 @@ export async function markNotificationRead(
   return toView(current);
 }
 
+export async function markNotificationUnread(
+  viewer: AuthenticatedUser,
+  id: string,
+): Promise<NotificationView> {
+  const client = createUserClient(viewer.accessToken);
+  const existing = await repository.findOwnNotification(client, viewer.id, id);
+  if (!existing) throw notFound();
+  if (existing.read_at === null) return toView(existing);
+  const updated = await repository.markNotificationUnread(client, viewer.id, id);
+  if (!updated) throw notFound();
+  return toView(updated);
+}
+
+export async function clearNotifications(
+  viewer: AuthenticatedUser,
+): Promise<{ cleared: number; unreadCount: number }> {
+  const client = createUserClient(viewer.accessToken);
+  const cleared = await repository.clearOwnNotifications(client, viewer.id);
+  return { cleared, unreadCount: 0 };
+}
+
 export async function markAllNotificationsRead(
   viewer: AuthenticatedUser,
 ): Promise<{ updated: number; unreadCount: number }> {

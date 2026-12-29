@@ -36,6 +36,7 @@ export interface ConnectionSuggestion {
   score: number;
   sharedInterests: number;
   sharedCommunities: number;
+  reasons: string[];
 }
 
 export interface SuggestionPage {

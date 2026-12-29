@@ -33,10 +33,9 @@ function communityLink(communityId: string): string {
   return `/communities/${encodeURIComponent(communityId)}`;
 }
 
-function eventLink(communityId: string | null | undefined): string {
-  // Event detail pages are not part of the web client yet (Phase 5 deferred).
-  // Link to the community page when there is one, otherwise the dashboard.
-  return communityId ? communityLink(communityId) : '/dashboard';
+function eventLink(communityId: string | null | undefined, eventId?: string): string {
+  if (eventId) return `/events/${encodeURIComponent(eventId)}`;
+  return communityId ? communityLink(communityId) : '/events';
 }
 
 // ------------------------------------------------------------- connections
@@ -138,65 +137,163 @@ function eventTitleOf(title: string | null | undefined): string {
 export function eventCreated(
   eventTitle: string,
   communityId: string | null | undefined,
+  eventId?: string,
 ): NotificationContent {
   return {
     category: 'EVENTS',
     type: 'EVENT_CREATED',
     title: 'New community event',
     body: `A new event is open: ${eventTitleOf(eventTitle)}.`,
-    linkPath: eventLink(communityId),
+    linkPath: eventLink(communityId, eventId),
   };
 }
 
 export function eventUpdated(
   eventTitle: string,
   communityId: string | null | undefined,
+  eventId?: string,
 ): NotificationContent {
   return {
     category: 'EVENTS',
     type: 'EVENT_UPDATED',
     title: 'Event updated',
     body: `Details changed for ${eventTitleOf(eventTitle)}. Check the new time or place.`,
-    linkPath: eventLink(communityId),
+    linkPath: eventLink(communityId, eventId),
   };
 }
 
 export function eventCancelled(
   eventTitle: string,
   communityId: string | null | undefined,
+  eventId?: string,
 ): NotificationContent {
   return {
     category: 'EVENTS',
     type: 'EVENT_CANCELLED',
     title: 'Event cancelled',
     body: `${eventTitleOf(eventTitle)} was cancelled.`,
-    linkPath: eventLink(communityId),
+    linkPath: eventLink(communityId, eventId),
   };
 }
 
 export function eventRsvpConfirmed(
   eventTitle: string,
   communityId: string | null | undefined,
+  eventId?: string,
 ): NotificationContent {
   return {
     category: 'EVENTS',
     type: 'EVENT_RSVP_CONFIRMED',
-    title: 'RSVP confirmed',
+    title: 'Registration confirmed',
     body: `Your place is confirmed for ${eventTitleOf(eventTitle)}.`,
-    linkPath: eventLink(communityId),
+    linkPath: eventLink(communityId, eventId),
   };
 }
 
 export function eventRsvpCancelled(
   eventTitle: string,
   communityId: string | null | undefined,
+  eventId?: string,
 ): NotificationContent {
   return {
     category: 'EVENTS',
     type: 'EVENT_RSVP_CANCELLED',
-    title: 'RSVP cancelled',
+    title: 'Registration cancelled',
     body: `Your place for ${eventTitleOf(eventTitle)} was cancelled.`,
-    linkPath: eventLink(communityId),
+    linkPath: eventLink(communityId, eventId),
+  };
+}
+
+export function eventRegistrationPending(
+  eventTitle: string,
+  eventId?: string,
+): NotificationContent {
+  return {
+    category: 'EVENTS',
+    type: 'EVENT_REGISTRATION_PENDING',
+    title: 'Registration received',
+    body: `Your registration for ${eventTitleOf(eventTitle)} is waiting for the organiser.`,
+    linkPath: eventLink(null, eventId),
+  };
+}
+
+export function eventRegistrationWaitlisted(
+  eventTitle: string,
+  eventId?: string,
+): NotificationContent {
+  return {
+    category: 'EVENTS',
+    type: 'EVENT_REGISTRATION_WAITLISTED',
+    title: 'You are on the waitlist',
+    body: `${eventTitleOf(eventTitle)} is full. We will tell you if a place opens.`,
+    linkPath: eventLink(null, eventId),
+  };
+}
+
+export function eventRegistrationApproved(
+  eventTitle: string,
+  eventId?: string,
+): NotificationContent {
+  return {
+    category: 'EVENTS',
+    type: 'EVENT_REGISTRATION_APPROVED',
+    title: 'Registration approved',
+    body: `Your place is confirmed for ${eventTitleOf(eventTitle)}.`,
+    linkPath: eventLink(null, eventId),
+  };
+}
+
+export function eventRegistrationRejected(
+  eventTitle: string,
+  eventId?: string,
+): NotificationContent {
+  return {
+    category: 'EVENTS',
+    type: 'EVENT_REGISTRATION_REJECTED',
+    title: 'Registration not approved',
+    body: `Your registration for ${eventTitleOf(eventTitle)} was not approved.`,
+    linkPath: eventLink(null, eventId),
+  };
+}
+
+export function eventWaitlistPromoted(
+  eventTitle: string,
+  eventId?: string,
+): NotificationContent {
+  return {
+    category: 'EVENTS',
+    type: 'EVENT_WAITLIST_PROMOTED',
+    title: 'A place opened for you',
+    body: `Your waitlisted place is now confirmed for ${eventTitleOf(eventTitle)}.`,
+    linkPath: eventLink(null, eventId),
+  };
+}
+
+export function eventReminder(
+  eventTitle: string,
+  eventId: string,
+  hoursBefore: number,
+): NotificationContent {
+  return {
+    category: 'EVENTS',
+    type: 'EVENT_REMINDER',
+    title: hoursBefore <= 1 ? 'Event starts in one hour' : 'Event starts tomorrow',
+    body: `${eventTitleOf(eventTitle)} starts in about ${hoursBefore} ${hoursBefore === 1 ? 'hour' : 'hours'}.`,
+    linkPath: eventLink(null, eventId),
+  };
+}
+
+export function eventAnnouncement(
+  eventTitle: string,
+  eventId: string,
+  announcementTitle: string,
+): NotificationContent {
+  return {
+    category: 'EVENTS',
+    type: 'EVENT_ANNOUNCEMENT',
+    title: 'Event announcement',
+    body: `${clean(announcementTitle, 120) || 'An update was posted'} for ${eventTitleOf(eventTitle)}.`,
+    linkPath: eventLink(null, eventId),
   };
 }
 

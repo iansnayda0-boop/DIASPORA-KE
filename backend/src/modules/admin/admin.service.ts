@@ -8,6 +8,8 @@ import type {
   ActiveRestrictionItem,
   AdminOverview,
   AdminOverviewAuditItem,
+  AdminUserDetail,
+  AdminUserInterest,
   AuditItem,
   PermissionView,
   RoleHistoryItem,
@@ -35,52 +37,64 @@ function throwDatabaseError(error: { code?: string; message?: string; details?: 
   throw mapPhaseError(error, databaseNotReady, databaseFailure);
 }
 
+
+async function signAvatarPaths(paths: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const unique = [...new Set(paths.filter((path): path is string => Boolean(path)))];
+  const signedUrls = new Map<string, string>();
+  if (unique.length === 0) return signedUrls;
+
+  const { data: signedRows, error: signingError } = await getAdminClient()
+    .storage.from('profile-avatars').createSignedUrls(unique, 60 * 60);
+  if (signingError || !signedRows) {
+    console.error('[admin] could not sign profile avatars', {
+      code: signingError?.name,
+      message: signingError?.message,
+    });
+    throw new AppError(503, 'AVATAR_SIGNING_FAILED', 'User profile images could not be loaded');
+  }
+  for (const signedRow of signedRows) {
+    if (signedRow.path && signedRow.signedUrl) signedUrls.set(signedRow.path, signedRow.signedUrl);
+  }
+  return signedUrls;
+}
+
+interface DirectoryRow {
+  user_id: string;
+  email: string | null;
+  registered_at: string;
+  email_verified: boolean;
+  full_name: string | null;
+  username: string | null;
+  country: string | null;
+  city: string | null;
+  bio: string | null;
+  occupation: string | null;
+  avatar_path: string | null;
+  role_slug: string | null;
+  role_name: string | null;
+  account_status: AccountStatus;
+  total_count: number;
+  last_sign_in_at: string | null;
+  profile_completion: number | null;
+  member_verified: boolean | null;
+}
+
 export async function listUsers(user: AuthenticatedUser, query: UserDirectoryQuery): Promise<UserDirectoryPage> {
   const client = createUserClient(user.accessToken);
   const { data, error } = await client.rpc('role_management_list_users', {
     p_search: query.q ?? null,
     p_role: query.role ?? null,
     p_status: query.status ?? null,
+    p_verification: query.verification ?? null,
     p_sort: query.sort,
     p_page: query.page,
     p_limit: query.limit,
   });
   if (error) throwDatabaseError(error);
 
-  const rows = (data ?? []) as {
-    user_id: string;
-    email: string | null;
-    registered_at: string;
-    email_verified: boolean;
-    full_name: string | null;
-    username: string | null;
-    country: string | null;
-    city: string | null;
-    bio: string | null;
-    occupation: string | null;
-    avatar_path: string | null;
-    role_slug: string | null;
-    role_name: string | null;
-    account_status: AccountStatus;
-    total_count: number;
-  }[];
+  const rows = (data ?? []) as DirectoryRow[];
   const total = Number(rows[0]?.total_count ?? 0);
-  const paths = [...new Set(rows.flatMap((row) => row.avatar_path ? [row.avatar_path] : []))];
-  const signedUrls = new Map<string, string>();
-  if (paths.length > 0) {
-    const { data: signedRows, error: signingError } = await getAdminClient()
-      .storage.from('profile-avatars').createSignedUrls(paths, 60 * 60);
-    if (signingError || !signedRows) {
-      console.error('[admin] could not sign directory avatars', {
-        code: signingError?.name,
-        message: signingError?.message,
-      });
-      throw new AppError(503, 'AVATAR_SIGNING_FAILED', 'User profile images could not be loaded');
-    }
-    for (const signedRow of signedRows) {
-      if (signedRow.path && signedRow.signedUrl) signedUrls.set(signedRow.path, signedRow.signedUrl);
-    }
-  }
+  const signedUrls = await signAvatarPaths(rows.map((row) => row.avatar_path));
 
   return {
     items: rows.map((row): UserDirectoryItem => ({
@@ -88,6 +102,7 @@ export async function listUsers(user: AuthenticatedUser, query: UserDirectoryQue
       email: row.email,
       registeredAt: row.registered_at,
       emailVerified: row.email_verified,
+      memberVerified: row.member_verified === true,
       fullName: row.full_name,
       username: row.username,
       country: row.country,
@@ -98,6 +113,8 @@ export async function listUsers(user: AuthenticatedUser, query: UserDirectoryQue
       roleSlug: row.role_slug,
       roleName: row.role_name,
       accountStatus: row.account_status,
+      lastSignInAt: row.last_sign_in_at,
+      profileCompletion: Number(row.profile_completion ?? 0),
     })),
     pagination: {
       page: query.page,
@@ -106,6 +123,86 @@ export async function listUsers(user: AuthenticatedUser, query: UserDirectoryQue
       totalPages: Math.ceil(total / query.limit),
     },
   };
+}
+
+export async function getUserDetail(user: AuthenticatedUser, targetId: string): Promise<AdminUserDetail> {
+  const { data, error } = await createUserClient(user.accessToken).rpc('role_management_user_detail', {
+    p_user: targetId,
+  });
+  if (error) throwDatabaseError(error);
+  if (!data || typeof data !== 'object') {
+    throw new AppError(404, 'USER_NOT_FOUND', 'That member was not found');
+  }
+  const raw = data as Record<string, unknown>;
+  const avatarPath = typeof raw.avatarPath === 'string' ? raw.avatarPath : null;
+  const signedUrls = await signAvatarPaths([avatarPath]);
+  const interests: AdminUserInterest[] = Array.isArray(raw.interests)
+    ? raw.interests.flatMap((item): AdminUserInterest[] => {
+        if (!item || typeof item !== 'object') return [];
+        const row = item as Record<string, unknown>;
+        if (typeof row.id !== 'string' || typeof row.name !== 'string') return [];
+        return [{
+          id: row.id,
+          name: row.name,
+          category: typeof row.category === 'string' ? row.category : 'Additional interests',
+          isCustom: row.isCustom === true,
+        }];
+      })
+    : [];
+  const restrictionRaw =
+    raw.activeRestriction && typeof raw.activeRestriction === 'object'
+      ? (raw.activeRestriction as Record<string, unknown>)
+      : null;
+
+  return {
+    userId: typeof raw.userId === 'string' ? raw.userId : targetId,
+    email: typeof raw.email === 'string' ? raw.email : null,
+    registeredAt: typeof raw.registeredAt === 'string' ? raw.registeredAt : '',
+    emailVerified: raw.emailVerified === true,
+    memberVerified: raw.memberVerified === true,
+    fullName: typeof raw.fullName === 'string' ? raw.fullName : null,
+    username: typeof raw.username === 'string' ? raw.username : null,
+    country: typeof raw.country === 'string' ? raw.country : null,
+    city: typeof raw.city === 'string' ? raw.city : null,
+    bio: typeof raw.bio === 'string' ? raw.bio : null,
+    occupation: typeof raw.occupation === 'string' ? raw.occupation : null,
+    avatarUrl: avatarPath ? signedUrls.get(avatarPath) ?? null : null,
+    roleSlug: typeof raw.roleSlug === 'string' ? raw.roleSlug : null,
+    roleName: typeof raw.roleName === 'string' ? raw.roleName : null,
+    accountStatus: raw.accountStatus === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
+    lastSignInAt: typeof raw.lastSignInAt === 'string' ? raw.lastSignInAt : null,
+    profileCompletion:
+      typeof raw.profileCompletion === 'number' && Number.isFinite(raw.profileCompletion)
+        ? raw.profileCompletion
+        : 0,
+    interests,
+    activeRestriction:
+      restrictionRaw && typeof restrictionRaw.reason === 'string'
+        ? {
+            reason: restrictionRaw.reason,
+            createdAt: typeof restrictionRaw.createdAt === 'string' ? restrictionRaw.createdAt : '',
+            expiresAt: typeof restrictionRaw.expiresAt === 'string' ? restrictionRaw.expiresAt : null,
+          }
+        : null,
+  };
+}
+
+export async function deactivateUser(
+  user: AuthenticatedUser,
+  targetId: string,
+  reason: string,
+): Promise<unknown> {
+  const { data, error } = await createUserClient(user.accessToken).rpc('role_management_deactivate_user', {
+    p_user: targetId,
+    p_reason: reason,
+  });
+  if (error) {
+    if (error.code === '42501') {
+      console.warn('[admin] account deactivation denied', { actorId: user.id, targetUserId: targetId });
+    }
+    throwDatabaseError(error);
+  }
+  return data;
 }
 
 export async function listRoles(user: AuthenticatedUser): Promise<{ roles: RoleView[]; permissions: PermissionView[] }> {
@@ -386,6 +483,45 @@ export async function getOverview(user: AuthenticatedUser): Promise<AdminOvervie
     },
     recentAudit,
   };
+}
+
+export async function listEventCategories(user: AuthenticatedUser): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const { data, error } = await client.rpc('admin_event_categories');
+  if (error) throwDatabaseError(error);
+  return data;
+}
+
+export async function saveEventCategory(
+  user: AuthenticatedUser,
+  slug: string,
+  input: { name: string; sortOrder?: number; isActive?: boolean },
+  creating: boolean,
+): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const { data, error } = await client.rpc('admin_save_event_category', {
+    p_slug: slug,
+    p_name: input.name,
+    p_sort_order: input.sortOrder ?? null,
+    p_is_active: input.isActive ?? null,
+    p_create: creating,
+  });
+  if (error) throwDatabaseError(error);
+  return data;
+}
+
+export async function setEventFeatured(
+  user: AuthenticatedUser,
+  eventId: string,
+  featured: boolean,
+): Promise<any> {
+  const client = createUserClient(user.accessToken);
+  const { data, error } = await client.rpc('admin_set_event_featured', {
+    p_event: eventId,
+    p_featured: featured,
+  });
+  if (error) throwDatabaseError(error);
+  return data;
 }
 
 export async function listCommunityCategories(user: AuthenticatedUser): Promise<any> {

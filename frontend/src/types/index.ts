@@ -11,6 +11,8 @@ export interface Interest {
   id: string;
   slug: string;
   name: string;
+  category: string;
+  isCustom: boolean;
 }
 
 export interface ProfileCompletion {
@@ -32,6 +34,16 @@ export interface OwnProfile {
   discoverable: boolean;
   interests: Interest[];
   completion: ProfileCompletion;
+  languages: string[];
+  skills: string[];
+  showCountry: boolean;
+  showCity: boolean;
+  showInterests: boolean;
+  showProfessionalInfo: boolean;
+  showActivityStatus: boolean;
+  allowConnectionRequests: boolean;
+  allowDirectMessages: boolean;
+  locationDiscovery: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,12 +70,27 @@ export interface UpdateProfileInput {
   cityOfResidence?: string | null;
   bio?: string | null;
   occupation?: string | null;
+  languages?: string[];
+  skills?: string[];
   interestIds?: string[];
+}
+
+export interface UpdateInterestsInput {
+  interestIds: string[];
+  customInterests: string[];
 }
 
 export interface UpdatePrivacyInput {
   profileVisibility: ProfileVisibility;
   discoverable: boolean;
+  showCountry?: boolean;
+  showCity?: boolean;
+  showInterests?: boolean;
+  showProfessionalInfo?: boolean;
+  showActivityStatus?: boolean;
+  allowConnectionRequests?: boolean;
+  allowDirectMessages?: boolean;
+  locationDiscovery?: boolean;
 }
 
 export interface AuthUserView {

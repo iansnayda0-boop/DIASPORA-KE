@@ -8,7 +8,8 @@ const validProfile = {
   cityOfResidence: 'Toronto',
   occupation: '',
   bio: '',
-  interestIds: [],
+  languages: '',
+  skills: '',
 };
 
 describe('profileFormSchema', () => {
@@ -29,9 +30,9 @@ describe('profileFormSchema', () => {
     expect(profileFormSchema.safeParse({ ...validProfile, bio: 'a'.repeat(501) }).success).toBe(false);
   });
 
-  it('rejects more than eight interests', () => {
-    const interestIds = Array.from({ length: 9 }, (_, index) => `interest-${index}`);
-    expect(profileFormSchema.safeParse({ ...validProfile, interestIds }).success).toBe(false);
+  it('validates profile details without interest fields', () => {
+    expect(profileFormSchema.safeParse(validProfile).success).toBe(true);
+    expect(profileFormSchema.safeParse({ ...validProfile, fullName: 'W' }).success).toBe(false);
   });
 
   it('requires a name', () => {

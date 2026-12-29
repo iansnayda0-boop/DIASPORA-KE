@@ -1,51 +1,64 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import SiteLayout from '../layouts/SiteLayout';
 import DashboardLayout from '../layouts/DashboardLayout';
 import ProtectedRoute from './ProtectedRoute';
 import PublicRoute from './PublicRoute';
-import Home from '../pages/Home';
-import Dashboard from '../pages/Dashboard';
-import ComingSoon from '../pages/ComingSoon';
-import Terms from '../pages/Terms';
-import Privacy from '../pages/Privacy';
-import Login from '../features/auth/pages/Login';
-import Register from '../features/auth/pages/Register';
-import VerifyEmail from '../features/auth/pages/VerifyEmail';
-import ForgotPassword from '../features/auth/pages/ForgotPassword';
-import ResetPassword from '../features/auth/pages/ResetPassword';
-import AuthCallback from '../features/auth/pages/AuthCallback';
-import MyProfile from '../features/profiles/pages/MyProfile';
-import EditProfile from '../features/profiles/pages/EditProfile';
-import Settings from '../features/profiles/pages/Settings';
-import DiscoverPeople from '../features/discovery/pages/DiscoverPeople';
-import PublicProfile from '../features/discovery/pages/PublicProfile';
-import DiscoverCommunities from '../features/communities/pages/DiscoverCommunities';
-import CommunityDetails from '../features/communities/pages/CommunityDetails';
-import CreateCommunity from '../features/communities/pages/CreateCommunity';
-import EditCommunity from '../features/communities/pages/EditCommunity';
-import ManageCommunity from '../features/communities/pages/ManageCommunity';
-import MyCommunities from '../features/communities/pages/MyCommunities';
-import AdminOverview from '../features/admin/pages/AdminOverview';
-import UserRoleManagement from '../features/admin/pages/UserRoleManagement';
-import RoleManagement from '../features/admin/pages/RoleManagement';
-import PermissionManagement from '../features/admin/pages/PermissionManagement';
-import VerificationManagement from '../features/admin/pages/VerificationManagement';
-import AccountRestrictions from '../features/admin/pages/AccountRestrictions';
-import AuditLog from '../features/admin/pages/AuditLog';
-import RestrictedAccount from '../features/admin/pages/RestrictedAccount';
-import Inbox from '../features/messaging/pages/Inbox';
-import ConversationPage from '../features/messaging/pages/ConversationPage';
-import BlockedUsers from '../features/safety/pages/BlockedUsers';
-import MyReports from '../features/safety/pages/MyReports';
-import ModerationDashboard from '../features/moderation/pages/ModerationDashboard';
-import ReportsQueue from '../features/moderation/pages/ReportsQueue';
-import ReportReview from '../features/moderation/pages/ReportReview';
-import ModerationHistoryPage from '../features/moderation/pages/ModerationHistoryPage';
-import NotificationsPage from '../features/notifications/pages/NotificationsPage';
-import NotificationSettingsPage from '../features/notifications/pages/NotificationSettingsPage';
+
+const Home = lazy(() => import('../pages/Home'));
+const Dashboard = lazy(() => import('../pages/Dashboard'));
+const ComingSoon = lazy(() => import('../pages/ComingSoon'));
+const Terms = lazy(() => import('../pages/Terms'));
+const Privacy = lazy(() => import('../pages/Privacy'));
+const Login = lazy(() => import('../features/auth/pages/Login'));
+const Register = lazy(() => import('../features/auth/pages/Register'));
+const VerifyEmail = lazy(() => import('../features/auth/pages/VerifyEmail'));
+const ForgotPassword = lazy(() => import('../features/auth/pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('../features/auth/pages/ResetPassword'));
+const AuthCallback = lazy(() => import('../features/auth/pages/AuthCallback'));
+const MyProfile = lazy(() => import('../features/profiles/pages/MyProfile'));
+const EditProfile = lazy(() => import('../features/profiles/pages/EditProfile'));
+const Settings = lazy(() => import('../features/profiles/pages/Settings'));
+const DiscoverPeople = lazy(() => import('../features/discovery/pages/DiscoverPeople'));
+const PublicProfile = lazy(() => import('../features/discovery/pages/PublicProfile'));
+const ConnectionsPage = lazy(() => import('../features/connections/pages/ConnectionsPage'));
+const EventsDiscovery = lazy(() => import('../features/events/pages/EventsDiscovery'));
+const EventDetail = lazy(() => import('../features/events/pages/EventDetail'));
+const EventFormPage = lazy(() => import('../features/events/pages/EventFormPage'));
+const EventManagePage = lazy(() => import('../features/events/pages/EventManagePage'));
+const EventCalendarPage = lazy(() => import('../features/events/pages/EventCalendarPage'));
+const MyEventsPage = lazy(() => import('../features/events/pages/MyEventsPage'));
+const AdminEventCategories = lazy(() => import('../features/admin/pages/AdminEventCategories'));
+const DiscoverCommunities = lazy(() => import('../features/communities/pages/DiscoverCommunities'));
+const CommunityDetails = lazy(() => import('../features/communities/pages/CommunityDetails'));
+const CreateCommunity = lazy(() => import('../features/communities/pages/CreateCommunity'));
+const EditCommunity = lazy(() => import('../features/communities/pages/EditCommunity'));
+const ManageCommunity = lazy(() => import('../features/communities/pages/ManageCommunity'));
+const MyCommunities = lazy(() => import('../features/communities/pages/MyCommunities'));
+const AdminOverview = lazy(() => import('../features/admin/pages/AdminOverview'));
+const UserRoleManagement = lazy(() => import('../features/admin/pages/UserRoleManagement'));
+const RoleManagement = lazy(() => import('../features/admin/pages/RoleManagement'));
+const PermissionManagement = lazy(() => import('../features/admin/pages/PermissionManagement'));
+const VerificationManagement = lazy(() => import('../features/admin/pages/VerificationManagement'));
+const AccountRestrictions = lazy(() => import('../features/admin/pages/AccountRestrictions'));
+const AuditLog = lazy(() => import('../features/admin/pages/AuditLog'));
+const RestrictedAccount = lazy(() => import('../features/admin/pages/RestrictedAccount'));
+const Inbox = lazy(() => import('../features/messaging/pages/Inbox'));
+const ConversationPage = lazy(() => import('../features/messaging/pages/ConversationPage'));
+const DiscoverVerifiedMembers = lazy(() => import('../features/messaging/pages/DiscoverVerifiedMembers'));
+const MessagingPrivacySettingsPage = lazy(() => import('../features/messaging/pages/MessagingPrivacySettingsPage'));
+const BlockedUsers = lazy(() => import('../features/safety/pages/BlockedUsers'));
+const MyReports = lazy(() => import('../features/safety/pages/MyReports'));
+const ModerationDashboard = lazy(() => import('../features/moderation/pages/ModerationDashboard'));
+const ReportsQueue = lazy(() => import('../features/moderation/pages/ReportsQueue'));
+const ReportReview = lazy(() => import('../features/moderation/pages/ReportReview'));
+const ModerationHistoryPage = lazy(() => import('../features/moderation/pages/ModerationHistoryPage'));
+const NotificationsPage = lazy(() => import('../features/notifications/pages/NotificationsPage'));
+const NotificationSettingsPage = lazy(() => import('../features/notifications/pages/NotificationSettingsPage'));
 
 export default function AppRoutes() {
   return (
+    <Suspense fallback={<div role="status" className="route-loading">Loading page…</div>}>
     <Routes>
       {/* Public pages */}
       <Route element={<SiteLayout />}>
@@ -87,13 +100,24 @@ export default function AppRoutes() {
 
           {/* Phase 4: people discovery and communities */}
           <Route path="/discover" element={<DiscoverPeople />} />
+          <Route path="/connections" element={<ConnectionsPage />} />
           <Route path="/people/:id" element={<PublicProfile />} />
+
+          {/* Advanced connectivity: international events */}
+          <Route path="/events" element={<EventsDiscovery />} />
+          <Route path="/events/calendar" element={<EventCalendarPage />} />
+          <Route path="/events/me" element={<MyEventsPage />} />
+          <Route path="/events/new" element={<EventFormPage />} />
+          <Route path="/events/:id" element={<EventDetail />} />
+          <Route path="/events/:id/edit" element={<EventFormPage />} />
+          <Route path="/events/:id/manage" element={<EventManagePage />} />
           <Route path="/communities" element={<DiscoverCommunities />} />
           <Route path="/communities/me" element={<MyCommunities />} />
           <Route path="/communities/:id" element={<CommunityDetails />} />
 
           {/* Phase 6: messaging and safety */}
           <Route path="/messages" element={<Inbox />} />
+          <Route path="/messages/discover" element={<DiscoverVerifiedMembers />} />
           <Route path="/messages/:id" element={<ConversationPage />} />
           <Route path="/blocked" element={<BlockedUsers />} />
           <Route path="/reports" element={<MyReports />} />
@@ -125,11 +149,15 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute requirePermission="audit.view" />}>
             <Route path="/admin/audit" element={<AuditLog />} />
           </Route>
+          <Route element={<ProtectedRoute requirePermission="events.manage" />}>
+            <Route path="/admin/event-categories" element={<AdminEventCategories />} />
+          </Route>
 
           <Route element={<ProtectedRoute requireVerified />}>
             <Route path="/profile/edit" element={<EditProfile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
+            <Route path="/settings/messaging" element={<MessagingPrivacySettingsPage />} />
             <Route path="/communities/new" element={<CreateCommunity />} />
             <Route path="/communities/:id/edit" element={<EditCommunity />} />
             <Route path="/communities/:id/manage" element={<ManageCommunity />} />
@@ -137,5 +165,6 @@ export default function AppRoutes() {
         </Route>
       </Route>
     </Routes>
+    </Suspense>
   );
 }

@@ -1,92 +1,106 @@
 # Phase 6 — Private messaging
 
-## 1. Model
+## 1. Model and eligibility
 
-One-to-one conversations only. A conversation is a canonical pair
-(`pair_low < pair_high`). The unique index on the pair is the hard rule against
-duplicates; `start_conversation()` also checks first and returns the existing
-conversation.
+Messaging is one-to-one. A conversation is a canonical user pair
+(`pair_low < pair_high`); its unique index prevents duplicate conversations.
+Only authenticated, email-verified members can start a new conversation with
+an active verified member. Verification is checked in SQL, not trusted from a
+client-supplied role or profile field. A member can continue to read an existing
+conversation if the recipient later loses verified status.
 
-```
-conversations 1 ── * conversation_members
-conversations 1 ── * messages
-```
+New conversations also respect blocks, active account/messaging restrictions,
+profile visibility, and the recipient's `who_can_message` setting. Privacy
+choices are `ALL_ELIGIBLE`, `VERIFIED_ONLY`, `CONNECTIONS_ONLY`, and `NOBODY`.
+The default is `ALL_ELIGIBLE`.
 
-## 2. Starting a conversation
+## 2. Sending, editing, and replies
 
-`POST /api/conversations { recipientId }`
+`POST /api/conversations/:id/messages { content, replyToMessageId? }`
 
-Checks, in order:
+The database derives the sender from `auth.uid()` and rechecks membership,
+conversation state, email verification, blocks, restrictions, and recipient
+privacy. It enforces a 4,000-character limit and verifies that a reply target
+belongs to the same conversation. Messages are persisted before the API reports
+success. Send requests are rate limited to 30 per minute per member.
 
-1. The caller is signed in and email-verified.
-2. Account is not suspended.
-3. The recipient exists and is not the caller.
-4. The recipient is not suspended.
-5. A `PRIVATE` profile requires an accepted connection.
-6. No block in either direction.
-7. Return the existing conversation, or create the row and both member rows.
+Members may edit their own active text messages and soft-delete their own
+messages. Image and file messages cannot be edited; removing one hides its
+attachment from future signed-URL requests. Replies preserve their target even
+when the target message is later removed.
 
-Two simultaneous requests: one insert wins; the loser catches the unique
-violation and returns the winner's row, so the user never sees an error.
+## 3. History, read state, and unread counts
 
-## 3. Sending a message
+`GET /api/conversations/:id/messages?before=…&beforeId=…&limit=30` uses keyset
+pagination on `(created_at desc, id desc)`. The UI loads earlier messages
+without moving the scroll position.
 
-`POST /api/conversations/:id/messages { content }`
+Opening a conversation marks its current incoming messages read and updates the
+member's `last_read_at`. Incoming messages received while it is open are marked
+read individually. `GET /api/conversations/unread-count` calculates the total
+from stored messages and member cursors; browser counters are not trusted.
+Per-message receipts are stored only when the reader has enabled them. The
+sender can see a receipt only when that preference permits it.
 
-The SQL function derives the sender from `auth.uid()`. It checks membership, the
-conversation status, a block in either direction, suspension, a messaging
-restriction, and the length (1–4000 characters after trim). It inserts the
-message and moves `conversations.last_message_at` in the same call.
+## 4. Attachments
 
-Express adds a rate limit of 30 messages per minute per member, plus a body
-limit. The message is only shown as sent after the API returns the stored row.
+Attachments use the private `message-attachments` Storage bucket. Uploads are
+restricted to conversation members who can send, the recipient's attachment
+preference, a 10 MB limit, an allowlist of image/PDF/text/Word MIME types, and
+conversation-scoped paths. The API verifies that the uploaded object belongs to
+the sender before recording message metadata. Direct table writes are not
+granted. Downloads use short-lived signed URLs after a conversation-membership
+check; attachment paths are not public URLs.
 
-## 4. Reading history
+## 5. Presence and private Realtime
 
-`GET /api/conversations/:id/messages?before=…&beforeId=…&limit=30`
+Messages and read receipts are published to `supabase_realtime`. The client
+uses authenticated private topics (`messaging:<conversation UUID>`) for
+message changes, typing, and presence. Inbox updates use
+`messaging-inbox:<authenticated user UUID>`; row-level security on `messages`
+still limits each subscription to the caller's conversations.
 
-Keyset pagination on `(created_at desc, id desc)`. The service asks for
-`limit + 1` rows to set `hasMore`, then returns the extra row only as a cursor.
-The client shows "Load older messages" when `hasMore` is true.
+Policies on `realtime.messages` authorize only active conversation members,
+deny blocked pairs, permit typing only when sending is allowed, and respect the
+member's online-status preference before accepting presence updates. Database
+RLS independently protects message and receipt changes.
 
-Deleted messages return `content: null`, `isDeleted: true`. The row stays.
+In the Supabase Dashboard, disable **Realtime → Settings → Allow public
+access** before relying on private-topic authorization. This setting is
+project-wide; SQL migrations cannot change it. Verify the setting and Realtime
+connection in the target environment.
 
-## 5. Read state and unread counts
+Presence heartbeat updates are stored only when the member allows online or
+last-seen visibility. Discovery and conversation headers suppress online and
+last-seen data according to each member's privacy settings.
 
-`PATCH /api/conversations/:id/read` updates only the caller's
-`conversation_members.last_read_at`. Unread count is calculated by SQL:
+## 6. Notifications
 
-```
-messages in the conversation
-where sender_id <> caller
-  and deleted_at is null
-  and (last_read_at is null or created_at > last_read_at)
-```
+Message notifications never include private message content. Recipients who
+disable `allow_message_notifications` are excluded from message notification
+triggers. Notification failures are logged separately and do not change the
+message write result.
 
-No client counter is trusted.
+## 7. Client routes
 
-## 6. Deletion policy
+- `/messages` — paginated inbox, search, unread counts, previews, and verified
+  member discovery entry.
+- `/messages/discover` — server-filtered verified-member directory with paging.
+- `/messages/:id` — live conversation, replies, edits, soft deletion, read
+  indicators, attachments, typing/presence, and block/report actions.
+- `/settings/messaging` — recipient, presence, read-receipt, attachment, and
+  notification preferences.
+- `/people/:id` — starts or opens a conversation using the server eligibility
+  checks.
 
-A sender can soft-delete their own message (`DELETE
-/api/conversations/:id/messages/:messageId`). The text stays in the row for
-evidence. The conversation shows "This message was removed." A sender cannot
-delete another member's message. There is no editing.
+Message text and attachment names are rendered as text, not HTML.
 
-## 7. Realtime
+## 8. Migration and rollback notes
 
-Supabase Realtime is not configured for these tables. The implementation uses
-an explicit refresh: the conversation page loads on open, updates after send and
-marks read on open, and the inbox reloads when opened. There is **no** realtime
-subscription, and this document does not claim one. A polling or Realtime
-upgrade is a Phase 7 item.
-
-## 8. Client
-
-- `/messages` — inbox with search, unread badge, last-message preview, empty state.
-- `/messages/:id` — participant header, block and report actions, message
-  bubbles (mine vs theirs), timestamps, remove and report per message, composer
-  with character count and disabled state.
-- Profile page — "Send a message" starts or opens the conversation, plus Block
-  and Report actions.
-
-All message text is rendered as text, so HTML in a message is shown literally.
+Migrations `0034_messaging_enhancements.sql` and
+`0035_messaging_enhancements_functions.sql` add the enhancement tables, storage
+bucket/policies, Realtime publication/policies, and secured RPC functions.
+Review the live migration history and run database security advisors after
+deployment. These additive changes do not have an automatic down migration:
+revert application code if needed, but preserve tables and message data until a
+separate data-retention decision is made.

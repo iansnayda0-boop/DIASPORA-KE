@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Briefcase, CalendarDays, Flag, MapPin, MessageSquare, ShieldBan, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Briefcase, CalendarDays, Flag, MapPin, MessageSquare, ShieldBan, ShieldCheck } from 'lucide-react';
 import Alert from '../../../components/feedback/Alert';
 import LoadingScreen from '../../../components/feedback/LoadingScreen';
 import ProfileAvatar from '../../profiles/components/ProfileAvatar';
 import { formatMonthYear } from '../../../utils/formatDate';
 import { getPersonProfile } from '../services/discoveryService';
 import type { PersonProfile } from '../types';
+import ConnectionButton from '../components/ConnectionButton';
 import BlockUserDialog from '../../safety/components/BlockUserDialog';
 import ReportDialog from '../../safety/components/ReportDialog';
 import { startConversation } from '../../messaging/services/messagingService';
@@ -56,11 +57,7 @@ export default function PublicProfile() {
             'This profile is private or does not exist. A private profile is never shown to other members.'}
         </p>
         <div className="form-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setRetryKey((key) => key + 1)}
-          >
+          <button type="button" className="btn btn-primary" onClick={() => setRetryKey((key) => key + 1)}>
             Try again
           </button>
           <Link to="/discover" className="btn btn-secondary">
@@ -86,7 +83,14 @@ export default function PublicProfile() {
           <div className="public-profile-head">
             <ProfileAvatar url={profile.avatarUrl} name={name} size="lg" />
             <div>
-              <h1>{name}</h1>
+              <h1>
+                {name}
+                {profile.isVerified ? (
+                  <span className="verified-badge" title="Verified member">
+                    <BadgeCheck size={20} aria-label="Verified member" />
+                  </span>
+                ) : null}
+              </h1>
               {profile.username ? <p className="person-handle">@{profile.username}</p> : null}
               <div className="profile-facts">
                 {location ? (
@@ -114,9 +118,16 @@ export default function PublicProfile() {
             <Alert variant="info">You blocked this member. Unblock them on the Blocked members page.</Alert>
           ) : (
             <div className="phase6-head-actions">
+              <ConnectionButton
+                userId={profile.userId}
+                displayName={name}
+                connection={profile.connection}
+                allowConnectionRequests={profile.allowConnectionRequests}
+                onChanged={(connection) => setProfile((current) => (current ? { ...current, connection } : current))}
+              />
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-secondary"
                 disabled={starting}
                 onClick={async () => {
                   setStarting(true);
@@ -124,16 +135,16 @@ export default function PublicProfile() {
                   try {
                     const conversation = await startConversation(profile.userId);
                     navigate(`/messages/${conversation.id}`);
-                  } catch (caught) {
-                    setActionError(caught instanceof Error ? caught.message : 'A conversation could not be started.');
-                  } finally {
-                    setStarting(false);
-                  }
-                }}
-              >
-                <MessageSquare size={16} aria-hidden="true" />
-                {starting ? 'Opening…' : 'Send a message'}
-              </button>
+                    } catch (caught) {
+                      setActionError(caught instanceof Error ? caught.message : 'A conversation could not be started.');
+                    } finally {
+                      setStarting(false);
+                    }
+                  }}
+                >
+                  <MessageSquare size={16} aria-hidden="true" />
+                  {starting ? 'Opening…' : 'Send a message'}
+                </button>
               <button type="button" className="btn btn-secondary" onClick={() => setBlockOpen(true)}>
                 <ShieldBan size={16} aria-hidden="true" /> Block
               </button>
@@ -162,6 +173,18 @@ export default function PublicProfile() {
             </div>
           ) : null}
 
+          {profile.languages.length > 0 || profile.skills.length > 0 ? (
+            <div className="public-profile-section">
+              <h2>Professional information</h2>
+              {profile.languages.length > 0 ? (
+                <p><strong>Languages:</strong> {profile.languages.join(', ')}</p>
+              ) : null}
+              {profile.skills.length > 0 ? (
+                <p><strong>Skills:</strong> {profile.skills.join(', ')}</p>
+              ) : null}
+            </div>
+          ) : null}
+
           {profile.interests.length > 0 ? (
             <div className="public-profile-section">
               <h2>Interests</h2>
@@ -187,8 +210,7 @@ export default function PublicProfile() {
                   <Link to={`/communities/${community.id}`}>
                     <span className="side-community-name">{community.name}</span>
                     <span className="side-community-meta">
-                      {community.memberCount}{' '}
-                      {community.memberCount === 1 ? 'member' : 'members'}
+                      {community.memberCount} {community.memberCount === 1 ? 'member' : 'members'}
                     </span>
                   </Link>
                 </li>
@@ -201,12 +223,7 @@ export default function PublicProfile() {
         </aside>
       </div>
 
-      {error ? (
-        <Alert variant="error">
-          <p>{error}</p>
-        </Alert>
-      ) : null}
-          {blockOpen && (
+      {blockOpen && (
         <BlockUserDialog
           userId={profile.userId}
           displayName={name}

@@ -7,10 +7,21 @@ export const userDirectoryQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   role: roleSlug.optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+  verification: z
+    .enum(['member_verified', 'member_unverified', 'email_verified', 'email_unverified'])
+    .optional(),
   sort: z.enum(['newest', 'oldest', 'name_asc', 'name_desc']).default('newest'),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }) satisfies z.ZodType<UserDirectoryQuery>;
+
+export const deactivateUserSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export type DeactivateUserInput = z.infer<typeof deactivateUserSchema>;
 
 export const adminUserParamsSchema = z.object({ id: z.uuid() });
 
@@ -96,6 +107,21 @@ export const saveCommunitySubcategorySchema = z.object({
 export const reorderCommunityCategoriesSchema = z.object({
   slugs: z.array(z.string().trim().regex(/^[a-z0-9-]{2,40}$/)).min(1).max(100),
 }).strict();
+
+export const saveEventCategorySchema = z.object({
+  slug: z.string().trim().regex(/^[a-z0-9-]{2,40}$/),
+  name: z.string().trim().min(2).max(80),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+  isActive: z.boolean().optional(),
+}).strict();
+export type SaveEventCategoryInput = z.infer<typeof saveEventCategorySchema>;
+export const updateEventCategorySchema = saveEventCategorySchema.omit({ slug: true });
+export type UpdateEventCategoryInput = z.infer<typeof updateEventCategorySchema>;
+export const eventCategorySlugParamsSchema = z.object({
+  slug: z.string().trim().regex(/^[a-z0-9-]{2,40}$/),
+});
+export const adminEventParamsSchema = z.object({ id: z.uuid('The event id is not valid') });
+export const setEventFeaturedSchema = z.object({ featured: z.boolean() }).strict();
 
 export type SaveCommunityCategoryInput = z.infer<typeof saveCommunityCategorySchema>;
 export const updateCommunityCategorySchema = saveCommunityCategorySchema.omit({ slug: true });

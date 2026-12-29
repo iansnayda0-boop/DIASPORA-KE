@@ -45,7 +45,7 @@ function viewerFrom(membership: MembershipRow | null): CommunityViewer {
     isMember,
     role,
     status: membership?.status ?? null,
-    canManage: role === 'OWNER' || role === 'ORGANISER',
+    canManage: role === 'OWNER' || role === 'ORGANISER' || role === 'COMMUNITY_ADMIN' || role === 'MODERATOR',
     isOwner: role === 'OWNER',
   };
 }

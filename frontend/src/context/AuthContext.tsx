@@ -97,10 +97,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadAccount = useCallback(async (expectedUserId: string) => {
     setProfileLoading(true);
     try {
-      const [meView, ownProfile] = await Promise.all([
-        apiRequest<AuthMeView>('/auth/me', { auth: true }),
-        getMyProfile().catch(() => null),
-      ]);
+      const meView = await apiRequest<AuthMeView>('/auth/me', { auth: true });
+      let ownProfile: OwnProfile | null = null;
+      try {
+        ownProfile = await getMyProfile();
+        setError(null);
+      } catch (caught) {
+        const message =
+          caught instanceof Error ? caught.message : 'Could not load your profile.';
+        setError(message);
+      }
       loadedFor.current = expectedUserId;
       setMe(meView);
       setProfileState(ownProfile);

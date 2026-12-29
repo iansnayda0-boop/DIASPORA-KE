@@ -74,8 +74,18 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
     AppError.conflict('REGISTRATION_CLOSED', 'Registration for this event has closed'),
   EVENT_FULL: () =>
     AppError.conflict('EVENT_FULL', 'This event is full. No places are left.'),
+  EVENT_UNAVAILABLE: () =>
+    AppError.notFound('That event is not available'),
   ALREADY_RSVPED: () =>
     AppError.conflict('ALREADY_RSVPED', 'You already have a place at this event'),
+  ALREADY_WAITLISTED: () =>
+    AppError.conflict('ALREADY_WAITLISTED', 'You are already on the waitlist for this event'),
+  REGISTRATION_NOT_FOUND: () =>
+    AppError.notFound('That registration was not found'),
+  REGISTRATION_NOT_PENDING: () =>
+    AppError.conflict('REGISTRATION_NOT_PENDING', 'That registration is not waiting for approval'),
+  INVALID_ANNOUNCEMENT: () =>
+    AppError.badRequest('INVALID_ANNOUNCEMENT', 'Add a title and message for the announcement'),
   NO_ACTIVE_RSVP: () => AppError.notFound('You do not have a place at this event'),
   ALREADY_CANCELLED: () =>
     AppError.conflict('ALREADY_CANCELLED', 'This event is already cancelled'),
@@ -111,6 +121,11 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
   ALREADY_RESPONDED: () =>
     AppError.conflict('ALREADY_RESPONDED', 'That request was already answered'),
   BLOCKED: () => AppError.forbidden('You cannot connect with this member'),
+  CONNECTION_REQUESTS_CLOSED: () =>
+    AppError.conflict(
+      'CONNECTION_REQUESTS_CLOSED',
+      'This member is not accepting connection requests right now',
+    ),
   INVALID_BOX: () => AppError.badRequest('INVALID_BOX', 'Choose a valid list'),
 
   // ------------------------------------------------------------ Phase 6, messaging
@@ -122,6 +137,16 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
       'MESSAGING_RECIPIENT_UNAVAILABLE',
       'This member is not available for private messages',
     ),
+  EMAIL_NOT_VERIFIED: () =>
+    AppError.forbidden('Verify your email address before using private messaging'),
+  ATTACHMENTS_NOT_ALLOWED: () =>
+    AppError.badRequest('ATTACHMENTS_NOT_ALLOWED', 'This member does not accept attachments'),
+  INVALID_ATTACHMENT: () =>
+    AppError.badRequest('INVALID_ATTACHMENT', 'The attachment information is not valid'),
+  INVALID_REPLY_TARGET: () =>
+    AppError.badRequest('INVALID_REPLY_TARGET', 'Choose a message from this conversation to reply to'),
+  MESSAGE_NOT_EDITABLE: () =>
+    AppError.conflict('MESSAGE_NOT_EDITABLE', 'Only active text messages can be edited'),
   CONVERSATION_NOT_FOUND: () => AppError.notFound('That conversation was not found'),
   CONVERSATION_CLOSED: () =>
     AppError.conflict('CONVERSATION_CLOSED', 'This conversation is closed'),
@@ -197,6 +222,29 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
     AppError.forbidden('You cannot change your own account status'),
   LAST_SUPER_ADMIN: () =>
     AppError.conflict('LAST_SUPER_ADMIN', 'At least one Super Admin must remain assigned'),
+  PROTECTED_ACCOUNT: () =>
+    new AppError(
+      403,
+      'PROTECTED_ACCOUNT',
+      'This protected account cannot be changed through user management',
+    ),
+  CANNOT_DEACTIVATE_SELF: () =>
+    new AppError(403, 'CANNOT_DEACTIVATE_SELF', 'You cannot deactivate your own account'),
+  INVALID_VERIFICATION_FILTER: () =>
+    AppError.badRequest('INVALID_VERIFICATION_FILTER', 'Choose a supported verification filter'),
+
+  // ------------------------------------------------------- profile interests
+  INVALID_INTEREST: () =>
+    AppError.badRequest('INVALID_INTEREST', 'One of the chosen interests does not exist'),
+  TOO_MANY_INTERESTS: () =>
+    AppError.badRequest('TOO_MANY_INTERESTS', 'You can select up to 50 interests'),
+  TOO_MANY_CUSTOM_INTERESTS: () =>
+    AppError.badRequest('TOO_MANY_CUSTOM_INTERESTS', 'You can add up to 10 custom interests'),
+  INVALID_CUSTOM_INTEREST: () =>
+    AppError.badRequest(
+      'INVALID_CUSTOM_INTEREST',
+      'Enter a custom interest of 2 to 40 characters without <, >, ; or --',
+    ),
   SYSTEM_ROLE_PROTECTED: () =>
     AppError.forbidden('This system role and its permissions are protected'),
   PRIVILEGED_PERMISSION_PROTECTED: () =>

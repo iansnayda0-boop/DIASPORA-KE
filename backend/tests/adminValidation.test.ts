@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountStatusSchema,
   assignRoleSchema,
+  deactivateUserSchema,
   savePermissionSchema,
   saveRoleSchema,
   setRolePermissionsSchema,
@@ -17,6 +18,14 @@ describe('admin input validation', () => {
     });
     expect(userDirectoryQuerySchema.safeParse({ page: '0' }).success).toBe(false);
     expect(userDirectoryQuerySchema.safeParse({ status: 'ANY' }).success).toBe(false);
+    expect(userDirectoryQuerySchema.safeParse({ verification: 'member_verified' }).success).toBe(true);
+    expect(userDirectoryQuerySchema.safeParse({ verification: 'anything' }).success).toBe(false);
+  });
+
+  it('requires a bounded reason for account deactivation', () => {
+    expect(deactivateUserSchema.safeParse({ reason: 'Member left the platform' }).success).toBe(true);
+    expect(deactivateUserSchema.safeParse({ reason: 'x' }).success).toBe(false);
+    expect(deactivateUserSchema.safeParse({ reason: 'Valid reason', userId: 'x' }).success).toBe(false);
   });
 
   it('requires a reason for role changes', () => {

@@ -9,8 +9,8 @@ Backend (`backend/.env`, never committed):
 | `PORT` | API port |
 | `NODE_ENV` | `development` or `production` |
 | `SUPABASE_URL` | project URL |
-| `SUPABASE_PUBLISHABLE_KEY` | public key used with user tokens |
-| `SUPABASE_SERVICE_ROLE_KEY` | optional; server-only administrative use |
+| `SUPABASE_ANON_KEY` | public publishable key used with user tokens |
+| `SUPABASE_SERVICE_ROLE_KEY` | server-only storage inspection for attachment content validation and other trusted jobs |
 | `FRONTEND_URL` | CORS origin |
 
 Frontend (`frontend/.env`):
@@ -19,13 +19,14 @@ Frontend (`frontend/.env`):
 | --- | --- |
 | `VITE_API_URL` | API base URL |
 | `VITE_SUPABASE_URL` | project URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | public key |
+| `VITE_SUPABASE_ANON_KEY` | public publishable key |
 
 ## 2. Phase 6 needs no new variable
 
 Phase 6 uses the existing Supabase configuration. Messaging uses functions and
-RLS; no realtime key and no extra service is needed. There is no email client,
-so no Resend key exists.
+RLS; no separate Realtime key is needed. The variable names above must match
+the backend and frontend `.env.example` files, even though Supabase calls these
+public keys publishable keys in the dashboard.
 
 If email is added later, set `RESEND_API_KEY` and `EMAIL_FROM` on the backend
 only. Never prefix them with `VITE_`, because that would expose them to the
@@ -33,8 +34,9 @@ browser.
 
 ## 3. Rules
 
-- `SUPABASE_SERVICE_ROLE_KEY` stays on the server. It is not used by Phase 6
-  routes.
+- `SUPABASE_SERVICE_ROLE_KEY` stays on the server and is never exposed to the
+  browser. Message attachment sends use it to inspect uploaded bytes before
+  creating the database message record.
 - No secret is written to source files or documentation.
 - `.env` files are ignored by git. `.env.example` holds placeholders only.
 - The client uses the publishable key and the signed-in user's token. RLS then

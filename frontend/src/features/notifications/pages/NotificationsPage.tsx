@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck, Settings } from 'lucide-react';
+import { CheckCheck, Settings, Trash2 } from 'lucide-react';
 import Alert from '../../../components/feedback/Alert';
 import NotificationFilters from '../components/NotificationFilters';
 import NotificationList from '../components/NotificationList';
@@ -17,7 +17,7 @@ export default function NotificationsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
 
-  const { items, pagination, loading, error, reload, markRead, markAllRead, remove } =
+  const { items, pagination, loading, error, reload, markRead, markUnread, markAllRead, clearAll, remove } =
     useNotifications({
       page,
       category: category === 'ALL' ? undefined : category,
@@ -51,6 +51,17 @@ export default function NotificationsPage() {
     }
   };
 
+  const handleClearAll = async () => {
+    if (!window.confirm('Clear all notifications? This cannot be undone.')) return;
+    setActionError(null);
+    try {
+      await clearAll();
+      setPage(1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'Notifications could not be cleared.');
+    }
+  };
+
   const handleMarkAll = async () => {
     setActionError(null);
     try {
@@ -79,6 +90,15 @@ export default function NotificationsPage() {
           >
             <CheckCheck size={16} aria-hidden="true" />
             Mark all as read
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={loading || items.length === 0}
+            onClick={() => void handleClearAll()}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Clear all
           </button>
           <Link to="/settings/notifications" className="btn btn-secondary">
             <Settings size={16} aria-hidden="true" />
@@ -112,6 +132,7 @@ export default function NotificationsPage() {
         loading={loading}
         busyIds={busyIds}
         onMarkRead={(id) => withBusy(id, () => markRead(id))}
+        onMarkUnread={(id) => withBusy(id, () => markUnread(id))}
         onDelete={(id) => withBusy(id, () => remove(id))}
         emptyTitle={unreadOnly ? 'Nothing unread' : 'No notifications yet'}
         emptyDescription={

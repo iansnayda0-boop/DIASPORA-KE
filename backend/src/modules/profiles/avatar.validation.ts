@@ -5,9 +5,8 @@ export async function isValidAvatarImage(blob: Blob): Promise<boolean> {
 
   const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
   const isJpeg =
-    blob.type === 'image/jpeg' && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   const isPng =
-    blob.type === 'image/png' &&
     bytes[0] === 0x89 &&
     bytes[1] === 0x50 &&
     bytes[2] === 0x4e &&
@@ -17,7 +16,6 @@ export async function isValidAvatarImage(blob: Blob): Promise<boolean> {
     bytes[6] === 0x1a &&
     bytes[7] === 0x0a;
   const isWebp =
-    blob.type === 'image/webp' &&
     bytes[0] === 0x52 &&
     bytes[1] === 0x49 &&
     bytes[2] === 0x46 &&
@@ -27,5 +25,18 @@ export async function isValidAvatarImage(blob: Blob): Promise<boolean> {
     bytes[10] === 0x42 &&
     bytes[11] === 0x50;
 
-  return isJpeg || isPng || isWebp;
+  const detected = isJpeg ? 'image/jpeg' : isPng ? 'image/png' : isWebp ? 'image/webp' : null;
+  if (!detected) return false;
+
+  const type = blob.type.toLowerCase();
+  if (
+    type &&
+    type !== 'application/octet-stream' &&
+    type !== 'binary/octet-stream' &&
+    type !== detected
+  ) {
+    return false;
+  }
+
+  return true;
 }

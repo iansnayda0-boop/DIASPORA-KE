@@ -11,8 +11,14 @@ import {
   connectionAccepted as connectionAcceptedContent,
   connectionRequestReceived as connectionRequestReceivedContent,
   displayNameOf,
+  eventAnnouncement as eventAnnouncementContent,
   eventCancelled as eventCancelledContent,
   eventCreated as eventCreatedContent,
+  eventRegistrationApproved as eventRegistrationApprovedContent,
+  eventRegistrationPending as eventRegistrationPendingContent,
+  eventRegistrationRejected as eventRegistrationRejectedContent,
+  eventRegistrationWaitlisted as eventRegistrationWaitlistedContent,
+  eventReminder as eventReminderContent,
   eventRsvpCancelled as eventRsvpCancelledContent,
   eventRsvpConfirmed as eventRsvpConfirmedContent,
   eventUpdated as eventUpdatedContent,
@@ -224,7 +230,7 @@ export async function triggerEventCreated(input: {
   await safeTrigger('event_created', async () => {
     if (!input.communityId) return; // No audience list for a standalone event.
     const members = await repository.readCommunityMemberIds(input.communityId, input.organizerId);
-    await notifyMany(members, () => eventCreatedContent(input.title, input.communityId), {
+    await notifyMany(members, () => eventCreatedContent(input.title, input.communityId, input.eventId), {
       dedupeKey: `event_created:${input.eventId}`,
       relatedEntityType: 'EVENT',
       relatedEntityId: input.eventId,
@@ -242,7 +248,7 @@ export async function triggerEventUpdated(input: {
 }): Promise<void> {
   await safeTrigger('event_updated', async () => {
     const attendees = await repository.readEventAttendeeIds(input.eventId, input.actorId);
-    await notifyMany(attendees, () => eventUpdatedContent(input.title, input.communityId), {
+    await notifyMany(attendees, () => eventUpdatedContent(input.title, input.communityId, input.eventId), {
       dedupeKey: `event_updated:${input.eventId}:${input.stateKey}`,
       relatedEntityType: 'EVENT',
       relatedEntityId: input.eventId,
@@ -258,7 +264,7 @@ export async function triggerEventCancelled(input: {
 }): Promise<void> {
   await safeTrigger('event_cancelled', async () => {
     const attendees = await repository.readEventAttendeeIds(input.eventId, input.actorId);
-    await notifyMany(attendees, () => eventCancelledContent(input.title, input.communityId), {
+    await notifyMany(attendees, () => eventCancelledContent(input.title, input.communityId, input.eventId), {
       dedupeKey: `event_cancelled:${input.eventId}`,
       relatedEntityType: 'EVENT',
       relatedEntityId: input.eventId,
@@ -276,7 +282,7 @@ export async function triggerEventRsvpConfirmed(input: {
   await safeTrigger('event_rsvp_confirmed', async () => {
     await notify({
       recipientId: input.userId,
-      content: eventRsvpConfirmedContent(input.title, input.communityId),
+      content: eventRsvpConfirmedContent(input.title, input.communityId, input.eventId),
       dedupeKey: `event_rsvp_confirmed:${input.eventId}:${input.userId}:${input.rsvpAt}`,
       relatedEntityType: 'EVENT',
       relatedEntityId: input.eventId,
@@ -294,8 +300,102 @@ export async function triggerEventRsvpCancelled(input: {
   await safeTrigger('event_rsvp_cancelled', async () => {
     await notify({
       recipientId: input.userId,
-      content: eventRsvpCancelledContent(input.title, input.communityId),
+      content: eventRsvpCancelledContent(input.title, input.communityId, input.eventId),
       dedupeKey: `event_rsvp_cancelled:${input.eventId}:${input.userId}:${input.cancelledAt}`,
+      relatedEntityType: 'EVENT',
+      relatedEntityId: input.eventId,
+    });
+  });
+}
+
+export async function triggerEventRegistrationPending(input: {
+  eventId: string;
+  title: string;
+  userId: string;
+  rsvpAt: string;
+}): Promise<void> {
+  await safeTrigger('event_registration_pending', async () => {
+    await notify({
+      recipientId: input.userId,
+      content: eventRegistrationPendingContent(input.title, input.eventId),
+      dedupeKey: `event_registration_pending:${input.eventId}:${input.userId}:${input.rsvpAt}`,
+      relatedEntityType: 'EVENT',
+      relatedEntityId: input.eventId,
+    });
+  });
+}
+
+export async function triggerEventRegistrationWaitlisted(input: {
+  eventId: string;
+  title: string;
+  userId: string;
+  rsvpAt: string;
+}): Promise<void> {
+  await safeTrigger('event_registration_waitlisted', async () => {
+    await notify({
+      recipientId: input.userId,
+      content: eventRegistrationWaitlistedContent(input.title, input.eventId),
+      dedupeKey: `event_registration_waitlisted:${input.eventId}:${input.userId}:${input.rsvpAt}`,
+      relatedEntityType: 'EVENT',
+      relatedEntityId: input.eventId,
+    });
+  });
+}
+
+export async function triggerEventRegistrationReviewed(input: {
+  eventId: string;
+  title: string;
+  userId: string;
+  decision: 'APPROVED' | 'REJECTED';
+  reviewedAt: string;
+}): Promise<void> {
+  await safeTrigger('event_registration_reviewed', async () => {
+    await notify({
+      recipientId: input.userId,
+      content:
+        input.decision === 'APPROVED'
+          ? eventRegistrationApprovedContent(input.title, input.eventId)
+          : eventRegistrationRejectedContent(input.title, input.eventId),
+      dedupeKey: `event_registration_${input.decision.toLowerCase()}:${input.eventId}:${input.userId}:${input.reviewedAt}`,
+      relatedEntityType: 'EVENT',
+      relatedEntityId: input.eventId,
+    });
+  });
+}
+
+export async function triggerEventAnnouncement(input: {
+  eventId: string;
+  title: string;
+  announcementTitle: string;
+  actorId: string;
+  announcementId: string;
+}): Promise<void> {
+  await safeTrigger('event_announcement', async () => {
+    const attendees = await repository.readEventAttendeeIds(input.eventId, input.actorId);
+    await notifyMany(
+      attendees,
+      () => eventAnnouncementContent(input.title, input.eventId, input.announcementTitle),
+      {
+        dedupeKey: `event_announcement:${input.announcementId}`,
+        relatedEntityType: 'EVENT',
+        relatedEntityId: input.eventId,
+      },
+    );
+  });
+}
+
+export async function triggerEventReminder(input: {
+  eventId: string;
+  title: string;
+  userId: string;
+  hoursBefore: number;
+}): Promise<void> {
+  await safeTrigger('event_reminder', async () => {
+    const bucket = input.hoursBefore <= 1 ? '1h' : '24h';
+    await notify({
+      recipientId: input.userId,
+      content: eventReminderContent(input.title, input.eventId, input.hoursBefore),
+      dedupeKey: `event_reminder_${bucket}:${input.eventId}:${input.userId}`,
       relatedEntityType: 'EVENT',
       relatedEntityId: input.eventId,
     });

@@ -308,6 +308,20 @@ export async function stats(client: SupabaseClient): Promise<{
   return callRpc(client, 'moderation_stats', {}, 'The dashboard statistics could not be loaded');
 }
 
+export async function setEventHidden(
+  client: SupabaseClient,
+  eventId: string,
+  hidden: boolean,
+  reason: string,
+): Promise<Record<string, unknown>> {
+  return callRpc(
+    client,
+    'moderation_set_event_hidden',
+    { p_event: eventId, p_hidden: hidden, p_reason: reason },
+    'The event visibility could not be changed',
+  );
+}
+
 export async function revokeRestriction(
   client: SupabaseClient,
   restrictionId: string,

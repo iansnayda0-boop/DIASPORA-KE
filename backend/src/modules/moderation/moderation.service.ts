@@ -361,6 +361,16 @@ export async function actionHistory(
   };
 }
 
+export async function setEventHidden(
+  viewer: AuthenticatedUser,
+  eventId: string,
+  hidden: boolean,
+  reason: string,
+): Promise<Record<string, unknown>> {
+  const client = createUserClient(viewer.accessToken);
+  return repository.setEventHidden(client, eventId, hidden, reason);
+}
+
 export async function revokeRestriction(
   viewer: AuthenticatedUser,
   restrictionId: string,

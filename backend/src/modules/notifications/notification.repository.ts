@@ -284,6 +284,37 @@ export async function softDeleteNotification(
   return (data as NotificationRow | null) ?? null;
 }
 
+export async function markNotificationUnread(
+  client: SupabaseClient,
+  userId: string,
+  id: string,
+): Promise<NotificationRow | null> {
+  const { data, error } = await client
+    .from('notifications')
+    .update({ read_at: null })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .select('*')
+    .maybeSingle();
+  if (error) throw notificationError(error, 'That notification could not be marked as unread');
+  return (data as NotificationRow | null) ?? null;
+}
+
+export async function clearOwnNotifications(
+  client: SupabaseClient,
+  userId: string,
+): Promise<number> {
+  const { data, error } = await client
+    .from('notifications')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .select('id');
+  if (error) throw notificationError(error, 'Your notifications could not be cleared');
+  return (data ?? []).length;
+}
+
 // ---------------------------------------------------- recipient data helpers
 
 export interface ProfileNameRow {
@@ -370,8 +401,20 @@ export async function readConversationPeers(
     .select('user_id')
     .eq('conversation_id', conversationId);
   if (error) throw notificationError(error, 'The conversation members could not be read');
-  return [...new Set((data ?? []).map((row) => (row as { user_id: string }).user_id))]
+  const peers = [...new Set((data ?? []).map((row) => (row as { user_id: string }).user_id))]
     .filter((id) => id !== excludeUserId);
+  if (peers.length === 0) return peers;
+
+  const { data: optedOut, error: settingsError } = await admin
+    .from('messaging_privacy_settings')
+    .select('user_id')
+    .in('user_id', peers)
+    .eq('allow_message_notifications', false);
+  if (settingsError) {
+    throw notificationError(settingsError, 'Message notification preferences could not be read');
+  }
+  const optedOutIds = new Set((optedOut ?? []).map((row) => (row as { user_id: string }).user_id));
+  return peers.filter((id) => !optedOutIds.has(id));
 }
 
 export async function readCommunityName(communityId: string): Promise<string | null> {

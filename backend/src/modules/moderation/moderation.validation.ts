@@ -67,6 +67,18 @@ export const moderationNoteSchema = z
 
 export type ModerationNoteInput = z.infer<typeof moderationNoteSchema>;
 
+export const moderationEventParamsSchema = z.object({
+  id: z.uuid('The event id is not valid'),
+});
+
+export const moderationEventVisibilitySchema = z
+  .object({
+    reason: z.string().trim().min(3, 'Give a reason for the action').max(500),
+  })
+  .strict();
+
+export type ModerationEventVisibilityInput = z.infer<typeof moderationEventVisibilitySchema>;
+
 export const moderationActionsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(200).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),

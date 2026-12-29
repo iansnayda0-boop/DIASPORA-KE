@@ -22,6 +22,8 @@ interface Props {
 const ROLE_LABEL: Record<MembershipRole, string> = {
   OWNER: 'Owner',
   ORGANISER: 'Organiser',
+  COMMUNITY_ADMIN: 'Community admin',
+  MODERATOR: 'Moderator',
   MEMBER: 'Member',
 };
 

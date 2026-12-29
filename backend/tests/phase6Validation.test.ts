@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   conversationListQuerySchema,
+  addAttachmentSchema,
+  messageIdParamsSchema,
   messageListQuerySchema,
   sendMessageSchema,
   startConversationSchema,
+  verifiedMembersQuerySchema,
 } from '../src/modules/messaging/messaging.validation.js';
 import {
   blockUserSchema,
@@ -35,8 +38,28 @@ describe('Phase 6 messaging validation', () => {
 
   it('trims a message and rejects empty or too long text', () => {
     expect(sendMessageSchema.parse({ content: '  hello  ' }).content).toBe('hello');
+    expect(sendMessageSchema.safeParse({ content: 'hello', replyToMessageId: OTHER_UUID }).success).toBe(true);
+    expect(sendMessageSchema.safeParse({ content: 'hello', replyToMessageId: 'not-a-uuid' }).success).toBe(false);
     expect(sendMessageSchema.safeParse({ content: '   ' }).success).toBe(false);
     expect(sendMessageSchema.safeParse({ content: 'a'.repeat(4001) }).success).toBe(false);
+  });
+
+  it('validates discovery paging and attachment object paths', () => {
+    expect(verifiedMembersQuerySchema.parse({}).page).toBe(1);
+    expect(verifiedMembersQuerySchema.safeParse({ page: 0 }).success).toBe(false);
+    expect(messageIdParamsSchema.safeParse({ messageId: UUID }).success).toBe(true);
+    expect(messageIdParamsSchema.safeParse({ id: UUID }).success).toBe(false);
+
+    const attachment = {
+      storagePath: `${UUID}/${OTHER_UUID}/${UUID}`,
+      originalFilename: 'report.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 1024,
+    };
+    expect(addAttachmentSchema.safeParse(attachment).success).toBe(true);
+    expect(addAttachmentSchema.safeParse({ ...attachment, storagePath: '../report.pdf' }).success).toBe(false);
+    expect(addAttachmentSchema.safeParse({ ...attachment, mimeType: 'image/svg+xml' }).success).toBe(false);
+    expect(addAttachmentSchema.safeParse({ ...attachment, fileSize: 10 * 1024 * 1024 + 1 }).success).toBe(false);
   });
 
   it('defaults paging and validates the cursor', () => {
@@ -169,5 +192,15 @@ describe('Phase 6 error mapping', () => {
       new AppError(500, 'X', 'fallback'),
     );
     expect(mapped.statusCode).toBe(403);
+  });
+
+  it('maps messaging privacy and attachment errors without exposing SQL codes', () => {
+    const mapped = mapPhaseError(
+      { code: 'P0001', message: 'ATTACHMENTS_NOT_ALLOWED' },
+      'not ready',
+      new AppError(500, 'X', 'fallback'),
+    );
+    expect(mapped.statusCode).toBe(400);
+    expect(mapped.message).not.toContain('ATTACHMENTS_NOT_ALLOWED');
   });
 });

@@ -1,5 +1,5 @@
 export type ConversationStatus = 'ACTIVE' | 'ARCHIVED';
-export type MessageType = 'TEXT';
+export type MessageType = 'TEXT' | 'IMAGE' | 'FILE' | 'SYSTEM';
 
 export interface ConversationRow {
   id: string;
@@ -23,6 +23,8 @@ export interface MessageRow {
   updated_at: string;
   deleted_at: string | null;
   deleted_by: string | null;
+  reply_to_message_id: string | null;
+  edited_at: string | null;
 }
 
 /** Row shape returned by list_conversations(). */
@@ -41,7 +43,11 @@ export interface ConversationListRow {
   unread_count: number | string;
   is_archived: boolean;
   can_send: boolean;
+  can_attach: boolean;
   created_at: string;
+  other_is_verified: boolean;
+  is_online: boolean;
+  last_seen_at: string | null;
 }
 
 export interface ConversationPerson {
@@ -52,6 +58,9 @@ export interface ConversationPerson {
   country: string | null;
   city: string | null;
   occupation: string | null;
+  isVerified: boolean;
+  isOnline: boolean;
+  lastSeenAt: string | null;
 }
 
 export interface ConversationSummary {
@@ -64,9 +73,39 @@ export interface ConversationSummary {
   unreadCount: number;
   isArchived: boolean;
   canSend: boolean;
+  canAttach: boolean;
 }
 
 export interface ConversationDetail extends ConversationSummary {}
+
+export interface MessageListRow {
+  id: string;
+  sender_id: string;
+  content: string | null;
+  created_at: string;
+  is_deleted: boolean;
+  deleted_at: string | null;
+  reply_to_message_id: string | null;
+  edited_at: string | null;
+  message_type: MessageType;
+}
+
+export interface MessageAttachmentRow {
+  id: string;
+  message_id: string;
+  uploaded_by: string;
+  storage_path: string;
+  original_filename: string;
+  mime_type: string;
+  file_size: number | string;
+  created_at: string;
+}
+
+export interface MessageReadRecord {
+  message_id: string;
+  user_id: string;
+  read_at: string;
+}
 
 export interface MessageView {
   id: string;
@@ -76,6 +115,52 @@ export interface MessageView {
   createdAt: string;
   deletedAt: string | null;
   isMine: boolean;
+  replyToMessageId: string | null;
+  editedAt: string | null;
+  isRead: boolean;
+  attachments?: MessageAttachmentView[];
+}
+
+export interface MessageAttachmentView {
+  id: string;
+  storagePath: string;
+  originalFilename: string;
+  mimeType: string;
+  fileSize: number;
+  url: string | null;
+}
+
+export interface MessageReadRow {
+  userId: string;
+  readAt: string;
+}
+
+export interface MessagingPrivacyView {
+  userId: string;
+  whoCanMessage: string;
+  showOnlineStatus: boolean;
+  showLastSeen: boolean;
+  enableReadReceipts: boolean;
+  allowAttachments: boolean;
+  allowMessageNotifications: boolean;
+}
+
+export interface VerifiedMemberDiscovery {
+  userId: string;
+  displayName: string;
+  username: string | null;
+  avatarUrl: string | null;
+  country: string | null;
+  city: string | null;
+  occupation: string | null;
+  bio: string | null;
+  isOnline: boolean;
+  lastSeenAt: string | null;
+}
+
+export interface VerifiedMemberPage {
+  items: VerifiedMemberDiscovery[];
+  pagination: { page: number; limit: number; hasMore: boolean };
 }
 
 export interface ConversationPage {
@@ -93,3 +178,14 @@ export const CONVERSATION_PAGE_SIZE = 30;
 export const MESSAGE_PAGE_SIZE = 30;
 export const MESSAGE_MAX_LENGTH = 4000;
 export const MESSAGE_RATE_LIMIT = { windowMs: 60_000, max: 30 };
+export const ATTACHMENT_MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+export const ATTACHMENT_ALLOWED_MIME = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'text/plain',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+] as const;

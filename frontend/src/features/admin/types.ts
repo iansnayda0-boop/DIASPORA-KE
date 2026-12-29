@@ -1,10 +1,16 @@
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED';
+export type VerificationFilter =
+  | 'member_verified'
+  | 'member_unverified'
+  | 'email_verified'
+  | 'email_unverified';
 
 export interface UserDirectoryItem {
   userId: string;
   email: string | null;
   registeredAt: string;
   emailVerified: boolean;
+  memberVerified: boolean;
   fullName: string | null;
   username: string | null;
   country: string | null;
@@ -15,6 +21,20 @@ export interface UserDirectoryItem {
   roleSlug: string | null;
   roleName: string | null;
   accountStatus: AccountStatus;
+  lastSignInAt: string | null;
+  profileCompletion: number;
+}
+
+export interface AdminUserInterest {
+  id: string;
+  name: string;
+  category: string;
+  isCustom: boolean;
+}
+
+export interface AdminUserDetail extends UserDirectoryItem {
+  interests: AdminUserInterest[];
+  activeRestriction: { reason: string; createdAt: string; expiresAt: string | null } | null;
 }
 
 export interface UserDirectoryPage {
@@ -99,6 +119,7 @@ export interface DirectoryQuery {
   q?: string;
   role?: string;
   status?: AccountStatus;
+  verification?: VerificationFilter;
   sort: 'newest' | 'oldest' | 'name_asc' | 'name_desc';
   page: number;
   limit: number;

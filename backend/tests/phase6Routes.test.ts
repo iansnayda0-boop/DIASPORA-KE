@@ -23,12 +23,21 @@ describe('phase 6 routes require authentication', () => {
   const protectedRequests: { method: string; path: string }[] = [
     // Messaging
     { method: 'GET', path: '/api/conversations' },
+    { method: 'GET', path: '/api/conversations/verified-members' },
+    { method: 'GET', path: '/api/conversations/privacy' },
+    { method: 'GET', path: '/api/conversations/unread-count' },
     { method: 'POST', path: '/api/conversations' },
     { method: 'GET', path: `/api/conversations/${id}` },
     { method: 'GET', path: `/api/conversations/${id}/messages` },
     { method: 'POST', path: `/api/conversations/${id}/messages` },
     { method: 'PATCH', path: `/api/conversations/${id}/read` },
+    { method: 'PATCH', path: `/api/conversations/${id}/messages/${id}` },
     { method: 'DELETE', path: `/api/conversations/${id}/messages/${id}` },
+    { method: 'POST', path: `/api/conversations/messages/${id}/read` },
+    { method: 'GET', path: `/api/conversations/messages/${id}/reads` },
+    { method: 'POST', path: `/api/conversations/${id}/messages/attachments` },
+    { method: 'PATCH', path: '/api/conversations/privacy/me' },
+    { method: 'POST', path: '/api/conversations/presence' },
 
     // Blocking and reporting
     { method: 'GET', path: '/api/blocks' },

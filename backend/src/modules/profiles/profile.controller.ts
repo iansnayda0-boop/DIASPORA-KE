@@ -3,7 +3,12 @@ import { success } from '../../utils/apiResponse.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
 import * as profileService from './profile.service.js';
-import type { AvatarPathInput, UpdatePrivacyInput, UpdateProfileInput } from './profile.validation.js';
+import type {
+  AvatarPathInput,
+  UpdateInterestsInput,
+  UpdatePrivacyInput,
+  UpdateProfileInput,
+} from './profile.validation.js';
 
 function currentUser(request: Request) {
   if (!request.auth) throw AppError.unauthorized();
@@ -19,6 +24,12 @@ export const updateMyProfile = asyncHandler(async (request: Request, response: R
   const input = request.body as UpdateProfileInput;
   const profile = await profileService.updateProfile(currentUser(request), input);
   response.json(success(profile, 'Profile updated successfully'));
+});
+
+export const updateMyInterests = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as UpdateInterestsInput;
+  const profile = await profileService.setInterests(currentUser(request), input);
+  response.json(success(profile, 'Interests updated successfully'));
 });
 
 export const updateMyPrivacy = asyncHandler(async (request: Request, response: Response) => {

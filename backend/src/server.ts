@@ -1,9 +1,12 @@
 import { createApp } from './app.js';
 import { assertServerPort, config, hasSupabaseConfig } from './config/env.js';
+import { startEventReminderWorker } from './modules/events/eventReminder.service.js';
 
 assertServerPort();
 
 const app = createApp();
+
+const stopReminderWorker = startEventReminderWorker();
 
 const server = app.listen(config.port, () => {
   console.log(`Diaspora KE API listening on http://localhost:${config.port}`);
@@ -15,6 +18,7 @@ const server = app.listen(config.port, () => {
 
 function shutdown(signal: string): void {
   console.log(`\n${signal} received. Closing server...`);
+  stopReminderWorker();
   server.close(() => process.exit(0));
 }
 

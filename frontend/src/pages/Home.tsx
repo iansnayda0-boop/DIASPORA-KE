@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { CalendarDays, Compass, MessageSquare, ShieldCheck, Users, UserPlus } from 'lucide-react';
 import ConnectionStatus from '../components/ConnectionStatus';
+import WorldFlagsMarquee from '../components/WorldFlagsMarquee';
 import '../styles/home.css';
 
 const steps = [
@@ -24,6 +25,7 @@ const steps = [
 export default function Home() {
   return (
     <main id="main">
+      <WorldFlagsMarquee />
       <section className="hero">
         <div className="container hero-inner">
           <div>

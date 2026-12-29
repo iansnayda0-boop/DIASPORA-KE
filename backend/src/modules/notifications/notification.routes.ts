@@ -7,11 +7,13 @@ import {
   notificationPreferencesUpdateSchema,
 } from './notification.validation.js';
 import {
+  clearAll,
   deleteNotification,
   getNotification,
   listNotifications,
   markAllRead,
   markRead,
+  markUnread,
   unreadCount,
 } from './controllers/notification.controller.js';
 import {
@@ -29,8 +31,10 @@ notificationRouter.use(authenticate());
 notificationRouter.get('/', validateQuery(notificationListQuerySchema), listNotifications);
 notificationRouter.get('/unread-count', unreadCount);
 notificationRouter.patch('/read-all', markAllRead);
+notificationRouter.delete('/clear', clearAll);
 notificationRouter.get('/:id', validateParams(notificationIdSchema), getNotification);
 notificationRouter.patch('/:id/read', validateParams(notificationIdSchema), markRead);
+notificationRouter.patch('/:id/unread', validateParams(notificationIdSchema), markUnread);
 notificationRouter.delete('/:id', validateParams(notificationIdSchema), deleteNotification);
 
 export const notificationPreferencesRouter = Router();

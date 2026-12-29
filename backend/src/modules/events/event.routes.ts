@@ -4,27 +4,35 @@ import { validateBody, validateParams, validateQuery } from '../../middleware/va
 import {
   attendeesQuerySchema,
   createEventSchema,
+  eventAnnouncementSchema,
   eventCitiesQuerySchema,
   eventIdSchema,
   eventImageQuerySchema,
   eventImageSchema,
   eventQuerySchema,
+  eventRegistrationUserSchema,
+  reviewRegistrationSchema,
   updateEventSchema,
 } from './event.validation.js';
 import {
   cancelEvent,
   cancelRsvp,
+  createAnnouncement,
   createEvent,
   getEvent,
   getCities,
   getCountries,
+  listAnnouncements,
   listAttendees,
   listCategories,
   listEvents,
   listMyEvents,
   removeImage,
+  reviewRegistration,
   rsvp,
+  saveEvent,
   setImage,
+  unsaveEvent,
   updateEvent,
 } from './event.controller.js';
 
@@ -81,6 +89,27 @@ eventRouter.get(
   validateParams(eventIdSchema),
   validateQuery(attendeesQuerySchema),
   listAttendees,
+);
+
+eventRouter.post(
+  '/:id/registrations/:userId/review',
+  requireVerifiedEmail(),
+  validateParams(eventRegistrationUserSchema),
+  validateBody(reviewRegistrationSchema),
+  reviewRegistration,
+);
+
+eventRouter.post('/:id/save', requireVerifiedEmail(), validateParams(eventIdSchema), saveEvent);
+eventRouter.delete('/:id/save', requireVerifiedEmail(), validateParams(eventIdSchema), unsaveEvent);
+
+eventRouter.get('/:id/announcements', validateParams(eventIdSchema), listAnnouncements);
+
+eventRouter.post(
+  '/:id/announcements',
+  requireVerifiedEmail(),
+  validateParams(eventIdSchema),
+  validateBody(eventAnnouncementSchema),
+  createAnnouncement,
 );
 
 eventRouter.put(

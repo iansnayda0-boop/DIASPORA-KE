@@ -2,6 +2,7 @@ import { apiRequest } from '../../../services/api';
 import type {
   ActiveRestrictionItem,
   AdminOverview,
+  AdminUserDetail,
   AuditItem,
   DirectoryQuery,
   PermissionView,
@@ -23,10 +24,23 @@ export function listUsers(query: DirectoryQuery): Promise<UserDirectoryPage> {
   if (query.q) params.set('q', query.q);
   if (query.role) params.set('role', query.role);
   if (query.status) params.set('status', query.status);
+  if (query.verification) params.set('verification', query.verification);
   params.set('sort', query.sort);
   params.set('page', String(query.page));
   params.set('limit', String(query.limit));
   return apiRequest(`/admin/users?${params.toString()}`, { auth: true });
+}
+
+export function getUserDetail(userId: string): Promise<AdminUserDetail> {
+  return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, { auth: true });
+}
+
+export function deactivateUser(userId: string, reason: string): Promise<unknown> {
+  return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+    body: { reason },
+    auth: true,
+  });
 }
 
 export function listRoles(): Promise<{ roles: RoleView[]; permissions: PermissionView[] }> {
@@ -125,4 +139,34 @@ export function savePermission(input: {
 
 export function listAudit(page: number, limit = 50): Promise<AuditItem[]> {
   return apiRequest(`/admin/audit?page=${page}&limit=${limit}`, { auth: true });
+}
+
+export interface AdminEventCategory {
+  slug: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  eventCount: number;
+}
+
+export function listEventCategories(): Promise<{ categories: AdminEventCategory[] }> {
+  return apiRequest('/admin/event-categories', { auth: true });
+}
+
+export function saveEventCategory(
+  slug: string,
+  input: { name: string; sortOrder?: number; isActive?: boolean },
+  creating: boolean,
+): Promise<AdminEventCategory> {
+  return creating
+    ? apiRequest('/admin/event-categories', {
+        method: 'POST',
+        body: { slug, ...input },
+        auth: true,
+      })
+    : apiRequest(`/admin/event-categories/${encodeURIComponent(slug)}`, {
+        method: 'PATCH',
+        body: input,
+        auth: true,
+      });
 }

@@ -168,6 +168,7 @@ export default function VerificationManagement() {
               <tbody>
                 {directory.items.map((item) => {
                   const verified = item.roleSlug === 'verified_member';
+                  const eligibleRole = item.roleSlug === 'member' || item.roleSlug === 'verified_member';
                   return (
                     <tr key={item.userId}>
                       <td>
@@ -201,9 +202,16 @@ export default function VerificationManagement() {
                             className={verified ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'}
                             disabled={
                               savingUserId === item.userId ||
-                              (!verified && !item.emailVerified)
+                              (!verified && !item.emailVerified) ||
+                              !eligibleRole
                             }
-                            title={!verified && !item.emailVerified ? 'The email address is not verified' : undefined}
+                            title={
+                              !eligibleRole
+                                ? 'Change the account role to Member first'
+                                : !verified && !item.emailVerified
+                                  ? 'The email address is not verified'
+                                  : undefined
+                            }
                             onClick={() => void changeVerification(item)}
                           >
                             {savingUserId === item.userId
