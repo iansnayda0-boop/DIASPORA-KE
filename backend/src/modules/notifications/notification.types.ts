@@ -39,6 +39,8 @@ export const NOTIFICATION_TYPES = [
   'ACCOUNT_SUSPENDED',
   'ACCOUNT_RESTORED',
   'SYSTEM_ANNOUNCEMENT',
+  'STATUS_REACTION',
+  'STATUS_REPLY',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -87,6 +89,12 @@ export interface UnreadCountView {
   unreadCount: number;
 }
 
+export interface UnreadCountsView {
+  unreadCount: number;
+  byCategory: Record<string, number>;
+  byType: Record<string, number>;
+}
+
 export interface NotificationPreferenceRow {
   user_id: string;
   in_app_enabled: boolean;
@@ -95,6 +103,7 @@ export interface NotificationPreferenceRow {
   communities: boolean;
   events: boolean;
   messages: boolean;
+  statuses: boolean;
   moderation: boolean;
   system: boolean;
   updated_at: string;
@@ -107,6 +116,7 @@ export interface NotificationPreferencesView {
   communities: boolean;
   events: boolean;
   messages: boolean;
+  statuses: boolean;
   moderation: boolean;
   system: boolean;
   /** Categories that are always delivered and cannot be turned off. */

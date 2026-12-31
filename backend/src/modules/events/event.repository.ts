@@ -14,12 +14,39 @@ import {
 } from './event.types.js';
 import type { CreateEventInput } from './event.validation.js';
 
-const NOT_READY = 'The event tables are not set up on the server yet';
+const NOT_READY = 'The event tables are not set up on the server yet. Apply migration 0058, then retry.';
 
 export function eventError(
   error: { code?: string; message?: string; details?: string | null } | null,
   fallbackMessage = 'The event request could not be completed',
+  functionName?: string,
 ): AppError {
+  if (error) {
+    console.error('[events] database request failed', {
+      function: functionName ?? null,
+      code: error.code ?? null,
+      message: error.message ?? null,
+      details: error.details ?? null,
+    });
+  }
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    const target = functionName ? `database function ${functionName}` : 'a database function';
+    return new AppError(
+      503,
+      'EVENT_RPC_UNRESOLVED',
+      `The events API could not resolve ${target}. Apply migration 0058, refresh the Supabase schema cache, then retry.`,
+    );
+  }
+  if (error?.code === 'PGRST204' || error?.code === '42703') {
+    return new AppError(
+      503,
+      'EVENT_SCHEMA_OUTDATED',
+      'The event database is missing a field required by this feature. Apply migration 0058, then retry.',
+    );
+  }
+  if (error?.code === 'PGRST205' || error?.code === '42P01') {
+    return new AppError(503, 'EVENT_TABLES_MISSING', NOT_READY);
+  }
   return mapPhaseError(error, NOT_READY, new AppError(500, 'EVENT_STORE_ERROR', fallbackMessage));
 }
 
@@ -30,7 +57,7 @@ async function callRpc<T>(
   fallbackMessage: string,
 ): Promise<T> {
   const { data, error } = await client.rpc(fn, args);
-  if (error) throw eventError(error, fallbackMessage);
+  if (error) throw eventError(error, fallbackMessage, fn);
   return data as T;
 }
 
@@ -268,7 +295,7 @@ export async function readMeetingLink(
   const { data, error } = await client.rpc('event_meeting_link', { p_event: eventId });
   if (error) {
     if (error.code === '42501' || error.message?.includes('FORBIDDEN')) return null;
-    throw eventError(error, 'The meeting link could not be loaded');
+    throw eventError(error, 'The meeting link could not be loaded', 'event_meeting_link');
   }
   return (data as string | null) ?? null;
 }

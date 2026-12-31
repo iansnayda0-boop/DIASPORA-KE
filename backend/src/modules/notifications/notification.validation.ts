@@ -24,6 +24,7 @@ export const notificationPreferencesUpdateSchema = z
     communities: z.boolean().optional(),
     events: z.boolean().optional(),
     messages: z.boolean().optional(),
+    statuses: z.boolean().optional(),
     moderation: z.boolean().optional(),
     system: z.boolean().optional(),
   })

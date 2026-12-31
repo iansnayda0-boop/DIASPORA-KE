@@ -1,19 +1,19 @@
 import { useEffect } from 'react';
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Globe2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import ProfileAvatar from '../features/profiles/components/ProfileAvatar';
-import NotificationBell from '../features/notifications/components/NotificationBell';
 import * as messagingService from '../features/messaging/services/messagingService';
 import NavigationMenu from '../components/NavigationMenu';
 import '../styles/dashboard.css';
 
 /** Shell for signed-in pages. */
 export default function DashboardLayout() {
-  const { me, profile, user, emailVerified } = useAuth();
-
-  const displayName = profile?.fullName ?? me?.profile.fullName ?? 'Member';
-  const avatarUrl = profile?.avatarUrl ?? null;
+  const { user, emailVerified } = useAuth();
+  const { pathname } = useLocation();
+  const isMessaging =
+    pathname === '/messages' ||
+    (pathname.startsWith('/messages/') && pathname !== '/messages/discover');
+  const isWorkspace = isMessaging || pathname === '/status' || pathname.startsWith('/status/');
 
   useEffect(() => {
     if (!user?.id || !emailVerified) return;
@@ -32,7 +32,7 @@ export default function DashboardLayout() {
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
-      <header className="dashboard-header">
+      <header className="dashboard-header" data-navigation-placement="corner">
         <div className="container dashboard-header-inner">
           <div className="dashboard-header-leading">
             <NavigationMenu />
@@ -44,20 +44,17 @@ export default function DashboardLayout() {
             </Link>
           </div>
 
-          <div className="dashboard-user">
-            <NotificationBell />
-            <Link to="/profile" className="dashboard-user-profile" aria-label={`View profile: ${displayName}`}>
-              <ProfileAvatar url={avatarUrl} name={displayName} size="sm" />
-              <span className="dashboard-user-name">{displayName}</span>
-            </Link>
-          </div>
         </div>
       </header>
 
-      <main id="main" className="dashboard-main">
-        <div className="container">
+      <main id="main" className={`dashboard-main${isWorkspace ? ' dashboard-main--messaging' : ''}`}>
+        {isWorkspace ? (
           <Outlet />
-        </div>
+        ) : (
+          <div className="container">
+            <Outlet />
+          </div>
+        )}
       </main>
     </>
   );

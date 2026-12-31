@@ -1,12 +1,14 @@
 import { createApp } from './app.js';
 import { assertServerPort, config, hasSupabaseConfig } from './config/env.js';
 import { startEventReminderWorker } from './modules/events/eventReminder.service.js';
+import { resumeStatusVideoJobs } from './modules/statuses/statusVideoJob.worker.js';
 
 assertServerPort();
 
 const app = createApp();
 
 const stopReminderWorker = startEventReminderWorker();
+void resumeStatusVideoJobs();
 
 const server = app.listen(config.port, () => {
   console.log(`Diaspora KE API listening on http://localhost:${config.port}`);

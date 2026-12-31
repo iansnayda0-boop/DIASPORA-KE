@@ -12,13 +12,15 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "emails:dispatch": "tsx src/scripts/dispatchEmails.ts",
-    "events:reminders": "tsx src/scripts/dispatchEventReminders.ts"
+    "events:reminders": "tsx src/scripts/dispatchEventReminders.ts",
+    "statuses:cleanup": "tsx src/scripts/cleanupStatuses.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
+    "ffmpeg-static": "^5.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

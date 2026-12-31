@@ -33,6 +33,12 @@ export interface NotificationItem {
   relatedEntityId: string | null;
 }
 
+export interface UnreadCounts {
+  unreadCount: number;
+  byCategory: Record<string, number>;
+  byType: Record<string, number>;
+}
+
 export interface NotificationPage {
   items: NotificationItem[];
   pagination: {
@@ -51,6 +57,7 @@ export interface NotificationPreferences {
   communities: boolean;
   events: boolean;
   messages: boolean;
+  statuses: boolean;
   moderation: boolean;
   system: boolean;
   alwaysOnCategories: NotificationCategory[];

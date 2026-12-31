@@ -9,6 +9,7 @@ import { connectionRouter } from '../modules/connections/connection.routes.js';
 import { adminRouter } from '../modules/admin/admin.routes.js';
 import { moderationRouter } from '../modules/moderation/moderation.routes.js';
 import { messagingRouter } from '../modules/messaging/messaging.routes.js';
+import { statusRouter } from '../modules/statuses/status.routes.js';
 import { verificationRouter } from '../modules/verification/verification.routes.js';
 import { blockRouter, reportRouter } from '../modules/safety/safety.routes.js';
 import {
@@ -29,6 +30,7 @@ apiRouter.use('/connections', connectionRouter);
 apiRouter.use('/admin', adminRouter);
 apiRouter.use('/moderation', moderationRouter);
 apiRouter.use('/conversations', messagingRouter);
+apiRouter.use('/statuses', statusRouter);
 apiRouter.use('/blocks', blockRouter);
 apiRouter.use('/reports', reportRouter);
 apiRouter.use('/notifications', notificationRouter);

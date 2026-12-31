@@ -1,7 +1,8 @@
 import type { ApiResponse, HealthData } from '../types/api';
+import { apiConfig } from './config';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5000/api';
+export const API_URL = apiConfig.url;
 
 export class ApiError extends Error {
   readonly code: string;
@@ -45,6 +46,14 @@ async function authorizationHeader(): Promise<Record<string, string>> {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, signal, auth = false } = options;
 
+  if (!apiConfig.configured) {
+    throw new ApiError(
+      0,
+      'CONFIGURATION_ERROR',
+      apiConfig.error ?? 'The backend API address is not configured in this build.',
+    );
+  }
+
   // Stop the request after the timeout, or when the caller aborts.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -82,6 +91,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   try {
     payload = (await response.json()) as ApiResponse<T>;
   } catch {
+    if (response.status === 401) {
+      throw new ApiError(response.status, 'UNAUTHORIZED', 'Please log in again to continue.');
+    }
+    if (response.status === 403) {
+      throw new ApiError(response.status, 'FORBIDDEN', 'You are not allowed to do this.');
+    }
+    if (response.status === 404) {
+      throw new ApiError(response.status, 'NOT_FOUND', 'The requested resource was not found.');
+    }
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new ApiError(
+        response.status,
+        'SERVICE_UNAVAILABLE',
+        'The server is temporarily unavailable. Please try again.',
+      );
+    }
     throw new ApiError(response.status, 'INVALID_RESPONSE', 'The server sent an unreadable response.');
   }
 

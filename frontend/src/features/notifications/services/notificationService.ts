@@ -5,6 +5,7 @@ import type {
   NotificationListParams,
   NotificationPage,
   NotificationPreferences,
+  UnreadCounts,
 } from '../types/notification.types';
 
 export function listNotifications(
@@ -21,6 +22,13 @@ export function getUnreadCount(
   signal?: AbortSignal,
 ): Promise<{ unreadCount: number }> {
   return apiRequest<{ unreadCount: number }>('/notifications/unread-count', {
+    auth: true,
+    signal,
+  });
+}
+
+export function getUnreadCounts(signal?: AbortSignal): Promise<UnreadCounts> {
+  return apiRequest<UnreadCounts>('/notifications/unread-counts', {
     auth: true,
     signal,
   });

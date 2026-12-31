@@ -26,6 +26,11 @@ const CATEGORIES: { key: NotificationPreferenceKey; label: string; description: 
   { key: 'communities', label: 'Communities', description: 'Membership requests, decisions and community updates.' },
   { key: 'events', label: 'Events', description: 'New events, changes, cancellations and RSVP confirmations.' },
   { key: 'messages', label: 'Private messages', description: 'A notice when someone sends you a message.' },
+  {
+    key: 'statuses',
+    label: 'Status activity',
+    description: 'Reactions and private replies on your status updates. New status posts do not send a notice.',
+  },
   { key: 'moderation', label: 'Moderation', description: 'Updates about reports you sent and actions that affect you.' },
   { key: 'system', label: 'System announcements', description: 'Important platform announcements.' },
 ];
@@ -71,6 +76,7 @@ export default function NotificationSettingsPage() {
         communities: preferences.communities,
         events: preferences.events,
         messages: preferences.messages,
+        statuses: preferences.statuses,
         moderation: preferences.moderation,
         system: preferences.system,
       };
@@ -156,8 +162,7 @@ export default function NotificationSettingsPage() {
           </fieldset>
 
           <p className="field-hint">
-            In-app notifications appear in the bell and this page. Email notifications use the email delivery service when it is configured; browser push notifications are not available yet. Account safety notices, such as a change to your account status, are always sent and cannot be
-            turned off. They never include private message content or moderation notes.
+            In-app notifications appear in the bell and this page. Email notifications use the email delivery service when it is configured; browser push notifications are not available yet. Status activity notices never include private status text, media or reply text. Account safety notices, such as a change to your account status, are always sent and cannot be turned off. They never include private message content or moderation notes.
           </p>
 
           <div className="form-actions">

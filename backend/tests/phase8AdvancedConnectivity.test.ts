@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { peopleQuerySchema } from '../src/modules/discovery/discovery.validation.js';
 import {
   createEventSchema,
@@ -12,6 +12,7 @@ import {
   eventWaitlistPromoted,
 } from '../src/modules/notifications/services/notificationTemplate.service.js';
 import { dispatchEventReminders } from '../src/modules/events/eventReminder.service.js';
+import { eventError } from '../src/modules/events/event.repository.js';
 import { startTestServer, type TestServer } from './helpers/server.js';
 
 describe('phase 8 advanced connectivity validation', () => {
@@ -120,6 +121,43 @@ describe('phase 8 advanced connectivity validation', () => {
       remindersSent: 0,
       errors: 0,
     });
+  });
+
+  it('maps an unresolved event RPC to an actionable error and logs the real code', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = eventError(
+      {
+        code: 'PGRST202',
+        message: 'Could not find the function public.create_event(p_registration_requires_approval) in the schema cache',
+      },
+      'The event could not be created',
+      'create_event',
+    );
+    expect(error.code).toBe('EVENT_RPC_UNRESOLVED');
+    expect(error.statusCode).toBe(503);
+    expect(error.message).toContain('create_event');
+    expect(error.message).toContain('0058');
+    expect(log).toHaveBeenCalledWith(
+      '[events] database request failed',
+      expect.objectContaining({ function: 'create_event', code: 'PGRST202' }),
+    );
+  });
+
+  it('maps missing event tables and columns to clear repair messages', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const missingTable = eventError(
+      { code: '42P01', message: 'relation "public.events" does not exist' },
+      'The event list could not be loaded',
+    );
+    expect(missingTable.code).toBe('EVENT_TABLES_MISSING');
+    expect(missingTable.message).toContain('0058');
+
+    const missingColumn = eventError(
+      { code: 'PGRST204', message: "Could not find the 'registration_status' column" },
+      'Your RSVP could not be loaded',
+    );
+    expect(missingColumn.code).toBe('EVENT_SCHEMA_OUTDATED');
+    expect(missingColumn.message).toContain('0058');
   });
 });
 

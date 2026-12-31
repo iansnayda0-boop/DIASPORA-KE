@@ -25,6 +25,8 @@ import {
   messageReceived as messageReceivedContent,
   moderationAction as moderationActionContent,
   reportStatusUpdated as reportStatusUpdatedContent,
+  statusReaction as statusReactionContent,
+  statusReply as statusReplyContent,
 } from './notificationTemplate.service.js';
 import type { NotificationContent } from '../notification.types.js';
 
@@ -421,6 +423,47 @@ export async function triggerMessageReceived(input: {
       dedupeKey: `message:${input.conversationId}:${minuteBucket}`,
       relatedEntityType: 'CONVERSATION',
       relatedEntityId: input.conversationId,
+    });
+  });
+}
+
+// ---------------------------------------------------------------- statuses
+
+export async function triggerStatusReaction(input: {
+  statusId: string;
+  ownerId: string;
+  actorId: string;
+}): Promise<void> {
+  await safeTrigger('status_reaction', async () => {
+    if (input.ownerId === input.actorId) return;
+    const actorName = await nameOf(input.actorId);
+    await notify({
+      recipientId: input.ownerId,
+      content: statusReactionContent(actorName),
+      // One notice per viewer and status stops reaction changes from spamming.
+      dedupeKey: `status_reaction:${input.statusId}:${input.actorId}`,
+      relatedEntityType: 'STATUS',
+      relatedEntityId: input.statusId,
+    });
+  });
+}
+
+export async function triggerStatusReply(input: {
+  statusId: string;
+  ownerId: string;
+  actorId: string;
+  replyId: string;
+  conversationId: string;
+}): Promise<void> {
+  await safeTrigger('status_reply', async () => {
+    if (input.ownerId === input.actorId) return;
+    const actorName = await nameOf(input.actorId);
+    await notify({
+      recipientId: input.ownerId,
+      content: statusReplyContent(actorName, input.conversationId),
+      dedupeKey: `status_reply:${input.replyId}`,
+      relatedEntityType: 'STATUS',
+      relatedEntityId: input.statusId,
     });
   });
 }

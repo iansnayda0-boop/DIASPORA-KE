@@ -10,10 +10,14 @@ import {
   conversationListQuerySchema,
   editMessageSchema,
   messageListQuerySchema,
+  messageReactionsQuerySchema,
   messageIdParamsSchema,
   messageParamsSchema,
   sendMessageSchema,
+  setArchiveSchema,
+  setFavouriteSchema,
   startConversationSchema,
+  toggleReactionSchema,
   updatePrivacySchema,
   verifiedMembersQuerySchema,
 } from './messaging.validation.js';
@@ -24,6 +28,7 @@ import {
   editMessage,
   getConversation,
   getMessageReads,
+  getMessageReactions,
   getUnreadMessageCount,
   getMessagingPrivacy,
   listConversations,
@@ -31,7 +36,10 @@ import {
   markMessageRead,
   markRead,
   sendMessage,
+  setConversationArchived,
+  setConversationFavourite,
   startConversation,
+  toggleMessageReaction,
   updateMessagingPrivacy,
   updatePresence,
 } from './messaging.controller.js';
@@ -88,6 +96,22 @@ messagingRouter.patch(
   markRead,
 );
 
+messagingRouter.patch(
+  '/:id/favourite',
+  requireVerifiedEmail(),
+  validateParams(conversationIdSchema),
+  validateBody(setFavouriteSchema),
+  setConversationFavourite,
+);
+
+messagingRouter.patch(
+  '/:id/archive',
+  requireVerifiedEmail(),
+  validateParams(conversationIdSchema),
+  validateBody(setArchiveSchema),
+  setConversationArchived,
+);
+
 messagingRouter.delete(
   '/:id/messages/:messageId',
   requireVerifiedEmail(),
@@ -116,6 +140,21 @@ messagingRouter.get(
   requireVerifiedEmail(),
   validateParams(messageIdParamsSchema),
   getMessageReads,
+);
+
+messagingRouter.get(
+  '/messages/reactions',
+  requireVerifiedEmail(),
+  validateQuery(messageReactionsQuerySchema),
+  getMessageReactions,
+);
+
+messagingRouter.post(
+  '/messages/:messageId/reactions',
+  requireVerifiedEmail(),
+  validateParams(messageIdParamsSchema),
+  validateBody(toggleReactionSchema),
+  toggleMessageReaction,
 );
 
 // Attachments

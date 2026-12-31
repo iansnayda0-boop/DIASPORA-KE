@@ -171,9 +171,45 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
+.navigation-drawer-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+}
+
 .navigation-drawer-link svg {
   flex: 0 0 auto;
   color: var(--text-muted);
+}
+
+/* Contextual notification badge on the upper-right of a navigation icon. */
+.navigation-drawer-badge {
+  position: absolute;
+  top: -7px;
+  right: -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid var(--surface-card);
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  box-shadow: 0 1px 2px rgb(11 42 29 / 22%);
+  pointer-events: none;
+}
+
+.navigation-drawer-link.is-active .navigation-drawer-badge {
+  border-color: var(--success-bg);
 }
 
 .navigation-drawer-link:hover {
@@ -206,6 +242,16 @@
   color: var(--text-inverse);
   font-size: 0.72rem;
   font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .navigation-drawer-badge {
+    top: -6px;
+    right: -9px;
+    min-width: 17px;
+    height: 17px;
+    font-size: 0.6rem;
+  }
 }
 
 .navigation-drawer-footer {
@@ -280,6 +326,60 @@
   .navigation-menu-trigger,
   .navigation-drawer-link {
     transition: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Corner navigation mode (reversible)
+   Enabled by data-navigation-placement="corner" on .dashboard-header in
+   DashboardLayout.tsx. Remove that attribute to restore the original inline
+   menu button inside the centered header container.
+   -------------------------------------------------------------------------- */
+.dashboard-header[data-navigation-placement='corner'] {
+  --dashboard-header-height: 64px;
+}
+
+/* Reserve the trigger width so the brand never sits under the fixed button. */
+.dashboard-header[data-navigation-placement='corner'] .dashboard-header-inner {
+  max-width: none;
+  padding-left: calc(var(--dashboard-header-height) + 0.85rem);
+  padding-right: 1.25rem;
+}
+
+.dashboard-header[data-navigation-placement='corner'] .navigation-menu-trigger {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: var(--dashboard-header-height);
+  height: calc(var(--dashboard-header-height) + 1px);
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 0;
+  background: var(--brand-forest);
+  color: var(--text-inverse);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.dashboard-header[data-navigation-placement='corner'] .navigation-menu-trigger:hover {
+  background: var(--brand-emerald);
+  color: #ffffff;
+}
+
+.dashboard-header[data-navigation-placement='corner'] .navigation-menu-trigger:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 560px) {
+  .dashboard-header[data-navigation-placement='corner'] {
+    --dashboard-header-height: 60px;
+  }
+
+  .dashboard-header[data-navigation-placement='corner'] .dashboard-header-inner {
+    padding-left: calc(var(--dashboard-header-height) + 0.5rem);
+    padding-right: 0.85rem;
   }
 }
 

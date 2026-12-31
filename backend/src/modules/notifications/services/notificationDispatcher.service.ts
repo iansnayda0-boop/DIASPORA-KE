@@ -87,7 +87,7 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
     const body = content.body.trim().slice(0, MAX_BODY);
     if (!title || !body) return skipped;
 
-    const decision = await channelDecision(input.recipientId, content.category);
+    const decision = await channelDecision(input.recipientId, content.category, content.type);
     if (!decision.inApp && !decision.email) return skipped;
 
     let notificationId: string | null = null;

@@ -3,6 +3,8 @@ import type {
   ConversationPage,
   ConversationSummary,
   MessagePage,
+  MessageReactionGroup,
+  MessageReactionView,
   MessageView,
   MessagingPrivacyView,
   VerifiedMemberPage,
@@ -45,14 +47,29 @@ export function listMessages(
   });
 }
 
+export async function getMessageReactions(messageIds: string[]): Promise<MessageReactionGroup[]> {
+  const uniqueIds = [...new Set(messageIds)];
+  const groups: MessageReactionGroup[] = [];
+  for (let start = 0; start < uniqueIds.length; start += 50) {
+    const params = new URLSearchParams({ messageIds: uniqueIds.slice(start, start + 50).join(',') });
+    const batch = await apiRequest<MessageReactionGroup[]>(
+      `/conversations/messages/reactions?${params.toString()}`,
+      { auth: true },
+    );
+    groups.push(...batch);
+  }
+  return groups;
+}
+
 export function sendMessage(
   id: string,
   content: string,
   replyToMessageId?: string,
+  clientMessageId?: string,
 ): Promise<MessageView> {
   return apiRequest<MessageView>(`/conversations/${id}/messages`, {
     method: 'POST',
-    body: { content, replyToMessageId },
+    body: { content, replyToMessageId, clientMessageId },
     auth: true,
   });
 }
@@ -98,12 +115,21 @@ export function addMessageAttachment(
   fileSize: number,
   caption?: string,
   replyToMessageId?: string,
+  clientMessageId?: string,
 ): Promise<MessageView> {
   return apiRequest<MessageView>(
     `/conversations/${id}/messages/attachments`,
     {
       method: 'POST',
-      body: { storagePath, originalFilename, mimeType, fileSize, caption, replyToMessageId },
+      body: {
+        storagePath,
+        originalFilename,
+        mimeType,
+        fileSize,
+        caption,
+        replyToMessageId,
+        clientMessageId,
+      },
       auth: true,
     }
   );
@@ -176,5 +202,38 @@ export function getUnreadMessageCount(signal?: AbortSignal): Promise<{ count: nu
   return apiRequest<{ count: number }>('/conversations/unread-count', {
     auth: true,
     signal,
+  });
+}
+
+export function setConversationFavourite(
+  id: string,
+  favourite: boolean,
+): Promise<{ isFavourite: boolean }> {
+  return apiRequest<{ isFavourite: boolean }>(`/conversations/${id}/favourite`, {
+    method: 'PATCH',
+    body: { favourite },
+    auth: true,
+  });
+}
+
+export function setConversationArchived(
+  id: string,
+  archived: boolean,
+): Promise<{ isArchived: boolean }> {
+  return apiRequest<{ isArchived: boolean }>(`/conversations/${id}/archive`, {
+    method: 'PATCH',
+    body: { archived },
+    auth: true,
+  });
+}
+
+export function toggleMessageReaction(
+  messageId: string,
+  emoji: string,
+): Promise<MessageReactionView[]> {
+  return apiRequest<MessageReactionView[]>(`/conversations/messages/${messageId}/reactions`, {
+    method: 'POST',
+    body: { emoji },
+    auth: true,
   });
 }

@@ -6,6 +6,7 @@ import type {
   NotificationCategory,
   NotificationPreferenceRow,
   NotificationPreferencesView,
+  NotificationType,
 } from '../notification.types.js';
 
 const NOT_READY = 'The notification tables are not set up on the server yet';
@@ -28,6 +29,7 @@ export const DEFAULT_PREFERENCES: Omit<NotificationPreferenceRow, 'user_id' | 'u
   communities: true,
   events: true,
   messages: true,
+  statuses: true,
   moderation: true,
   system: true,
 };
@@ -36,9 +38,13 @@ export const ALWAYS_ON_CATEGORIES: NotificationCategory[] = ['ACCOUNT'];
 
 /** Categories the user can switch off. ACCOUNT is always delivered. */
 export function isCategoryEnabledByPreference(
-  preferences: Pick<NotificationPreferenceRow, 'connections' | 'communities' | 'events' | 'messages' | 'moderation' | 'system'>,
+  preferences: Pick<NotificationPreferenceRow, 'connections' | 'communities' | 'events' | 'messages' | 'moderation' | 'system' | 'statuses'>,
   category: NotificationCategory,
+  type?: NotificationType,
 ): boolean {
+  if (type === 'STATUS_REACTION' || type === 'STATUS_REPLY') {
+    return preferences.statuses;
+  }
   switch (category) {
     case 'CONNECTIONS':
       return preferences.connections;
@@ -70,6 +76,7 @@ export function toPreferencesView(row: NotificationPreferenceRow | null): Notifi
     communities: source.communities,
     events: source.events,
     messages: source.messages,
+    statuses: source.statuses,
     moderation: source.moderation,
     system: source.system,
     alwaysOnCategories: ALWAYS_ON_CATEGORIES,
@@ -98,6 +105,7 @@ export interface PreferencePatch {
   communities?: boolean;
   events?: boolean;
   messages?: boolean;
+  statuses?: boolean;
   moderation?: boolean;
   system?: boolean;
 }
@@ -133,6 +141,7 @@ export async function updateOwnPreferences(
     communities: 'communities',
     events: 'events',
     messages: 'messages',
+    statuses: 'statuses',
     moderation: 'moderation',
     system: 'system',
   };
@@ -157,6 +166,7 @@ export async function updateOwnPreferences(
 export async function channelDecision(
   recipientId: string,
   category: NotificationCategory,
+  type?: NotificationType,
 ): Promise<{ inApp: boolean; email: boolean }> {
   if (category === 'ACCOUNT') return { inApp: true, email: true };
 
@@ -173,7 +183,7 @@ export async function channelDecision(
     ...DEFAULT_PREFERENCES,
     updated_at: '',
   };
-  if (!isCategoryEnabledByPreference(prefs, category)) {
+  if (!isCategoryEnabledByPreference(prefs, category, type)) {
     return { inApp: false, email: false };
   }
   return { inApp: prefs.in_app_enabled, email: prefs.email_enabled };

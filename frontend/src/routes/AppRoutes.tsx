@@ -43,10 +43,12 @@ const VerificationManagement = lazy(() => import('../features/admin/pages/Verifi
 const AccountRestrictions = lazy(() => import('../features/admin/pages/AccountRestrictions'));
 const AuditLog = lazy(() => import('../features/admin/pages/AuditLog'));
 const RestrictedAccount = lazy(() => import('../features/admin/pages/RestrictedAccount'));
+const MessagesLayout = lazy(() => import('../features/messaging/pages/MessagesLayout'));
 const Inbox = lazy(() => import('../features/messaging/pages/Inbox'));
 const ConversationPage = lazy(() => import('../features/messaging/pages/ConversationPage'));
 const DiscoverVerifiedMembers = lazy(() => import('../features/messaging/pages/DiscoverVerifiedMembers'));
 const MessagingPrivacySettingsPage = lazy(() => import('../features/messaging/pages/MessagingPrivacySettingsPage'));
+const StatusPage = lazy(() => import('../features/status/pages/StatusPage'));
 const BlockedUsers = lazy(() => import('../features/safety/pages/BlockedUsers'));
 const MyReports = lazy(() => import('../features/safety/pages/MyReports'));
 const ModerationDashboard = lazy(() => import('../features/moderation/pages/ModerationDashboard'));
@@ -116,9 +118,13 @@ export default function AppRoutes() {
           <Route path="/communities/:id" element={<CommunityDetails />} />
 
           {/* Phase 6: messaging and safety */}
-          <Route path="/messages" element={<Inbox />} />
           <Route path="/messages/discover" element={<DiscoverVerifiedMembers />} />
-          <Route path="/messages/:id" element={<ConversationPage />} />
+          <Route path="/messages" element={<MessagesLayout />}>
+            <Route index element={<Inbox />} />
+            <Route path=":id" element={<ConversationPage />} />
+          </Route>
+          {/* Status updates */}
+          <Route path="/status" element={<StatusPage />} />
           <Route path="/blocked" element={<BlockedUsers />} />
           <Route path="/reports" element={<MyReports />} />
 

@@ -98,10 +98,17 @@ describe('phase 4 routes require authentication', () => {
 
   it('still serves the phase 3 health check', async () => {
     const response = await fetch(`${api.baseUrl}/api/health`);
-    const body = (await response.json()) as { success: boolean; data: { status: string } };
+    const body = (await response.json()) as {
+      success: boolean;
+      data: { status: string; overallStatus: string; checks: Record<string, unknown> };
+    };
 
     expect(response.status).toBe(200);
     expect(body.success).toBe(true);
     expect(body.data.status).toBe('ok');
+    expect(body.data.overallStatus).toBe('configuration_error');
+    expect(body.data.checks).toHaveProperty('database');
+    expect(body.data.checks).toHaveProperty('auth');
+    expect(body.data.checks).toHaveProperty('storage');
   });
 });

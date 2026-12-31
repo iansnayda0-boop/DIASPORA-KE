@@ -51,6 +51,11 @@
   padding: 2rem 0 3rem;
 }
 
+.dashboard-main--messaging {
+  padding: 0;
+  background: var(--surface-page);
+}
+
 .page-heading {
   display: flex;
   flex-wrap: wrap;
