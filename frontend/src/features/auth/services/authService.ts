@@ -8,8 +8,9 @@ import type { RegisterValues } from '../validation/authSchemas';
  * login system, and no password is ever stored or read by our own code.
  */
 
-const callbackUrl = () => `${window.location.origin}/auth/callback`;
-const resetUrl = () => `${window.location.origin}/reset-password`;
+const appBaseUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin);
+const callbackUrl = () => new URL('auth/callback', appBaseUrl()).toString();
+const resetUrl = () => new URL('reset-password', appBaseUrl()).toString();
 
 export function mapAuthError(error: unknown): string {
   if (!isSupabaseConfigured) {

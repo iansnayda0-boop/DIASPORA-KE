@@ -218,6 +218,27 @@ export async function unreadCount(client: SupabaseClient, userId: string): Promi
   return count ?? 0;
 }
 
+export async function unreadCountsByType(
+  client: SupabaseClient,
+  userId: string,
+): Promise<{ byCategory: Record<string, number>; byType: Record<string, number>; total: number }> {
+  const { data, error } = await client
+    .from('notifications')
+    .select('category, type')
+    .eq('user_id', userId)
+    .is('read_at', null)
+    .is('deleted_at', null);
+  if (error) throw notificationError(error, 'Your unread counts could not be loaded');
+  const byCategory: Record<string, number> = {};
+  const byType: Record<string, number> = {};
+  const rows = (data ?? []) as { category: string; type: string }[];
+  for (const row of rows) {
+    byCategory[row.category] = (byCategory[row.category] ?? 0) + 1;
+    byType[row.type] = (byType[row.type] ?? 0) + 1;
+  }
+  return { byCategory, byType, total: rows.length };
+}
+
 export async function findOwnNotification(
   client: SupabaseClient,
   userId: string,

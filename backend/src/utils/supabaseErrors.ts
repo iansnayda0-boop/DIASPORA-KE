@@ -120,7 +120,12 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
     AppError.conflict('NOT_CONNECTED', 'That connection is not active'),
   ALREADY_RESPONDED: () =>
     AppError.conflict('ALREADY_RESPONDED', 'That request was already answered'),
-  BLOCKED: () => AppError.forbidden('You cannot connect with this member'),
+  BLOCKED: () =>
+    new AppError(
+      403,
+      'BLOCKED',
+      'A block between you and this member prevents this action',
+    ),
   CONNECTION_REQUESTS_CLOSED: () =>
     AppError.conflict(
       'CONNECTION_REQUESTS_CLOSED',
@@ -136,6 +141,17 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
     AppError.badRequest(
       'MESSAGING_RECIPIENT_UNAVAILABLE',
       'This member is not available for private messages',
+    ),
+  RECIPIENT_PRIVACY: () =>
+    new AppError(
+      403,
+      'RECIPIENT_PRIVACY',
+      'This member’s messaging privacy settings do not accept messages from you right now',
+    ),
+  DUPLICATE_CLIENT_MESSAGE_ID: () =>
+    AppError.conflict(
+      'DUPLICATE_CLIENT_MESSAGE_ID',
+      'This send attempt was already used for another conversation. Try again.',
     ),
   EMAIL_NOT_VERIFIED: () =>
     AppError.forbidden('Verify your email address before using private messaging'),
@@ -158,6 +174,41 @@ const RPC_MESSAGES: Record<string, () => AppError> = {
     new AppError(403, 'NOT_MESSAGE_SENDER', 'You can only remove your own messages'),
   ALREADY_DELETED: () =>
     AppError.conflict('ALREADY_DELETED', 'That message was already removed'),
+
+  // --------------------------------------------------------------- statuses
+  STATUS_NOT_VERIFIED: () =>
+    AppError.forbidden('Verify your email address and check your account before you post a status'),
+  STATUS_INVALID_TYPE: () =>
+    AppError.badRequest('STATUS_INVALID_TYPE', 'Choose text, photo or video for the status'),
+  STATUS_CONTENT_REQUIRED: () =>
+    AppError.badRequest('STATUS_CONTENT_REQUIRED', 'Write something before you publish'),
+  STATUS_CONTENT_TOO_LONG: () =>
+    AppError.badRequest('STATUS_CONTENT_TOO_LONG', 'A text status can hold at most 700 characters'),
+  STATUS_CAPTION_TOO_LONG: () =>
+    AppError.badRequest('STATUS_CAPTION_TOO_LONG', 'A caption can hold at most 300 characters'),
+  STATUS_INVALID_MEDIA: () =>
+    AppError.badRequest('STATUS_INVALID_MEDIA', 'The selected photo or video is not valid'),
+  STATUS_INVALID_DURATION: () =>
+    AppError.badRequest('STATUS_INVALID_DURATION', 'A video status can last at most 60 seconds'),
+  STATUS_MEDIA_NOT_FOUND: () =>
+    AppError.badRequest('STATUS_MEDIA_NOT_FOUND', 'The uploaded file was not found. Upload it again.'),
+  STATUS_MEDIA_ALREADY_USED: () =>
+    AppError.conflict('STATUS_MEDIA_ALREADY_USED', 'This file is already attached to a status'),
+  STATUS_INVALID_VISIBILITY: () =>
+    AppError.badRequest('STATUS_INVALID_VISIBILITY', 'Choose a supported privacy option'),
+  STATUS_INVALID_MEMBER: () =>
+    AppError.badRequest('STATUS_INVALID_MEMBER', 'One of the selected members is not available'),
+  STATUS_AUDIENCE_REQUIRED: () =>
+    AppError.badRequest('STATUS_AUDIENCE_REQUIRED', 'Select at least one member for this privacy option'),
+  STATUS_NOT_FOUND: () => AppError.notFound('That status was not found or is no longer available'),
+  STATUS_EXPIRED: () => AppError.notFound('That status has expired'),
+  STATUS_FORBIDDEN: () => AppError.forbidden('Only the publisher can do this'),
+  STATUS_INVALID_REACTION: () =>
+    AppError.badRequest('STATUS_INVALID_REACTION', 'Choose a supported reaction'),
+  STATUS_OWN_REACTION: () =>
+    AppError.badRequest('STATUS_OWN_REACTION', 'You cannot react to your own status'),
+  STATUS_REPLY_OWN: () =>
+    AppError.badRequest('STATUS_REPLY_OWN', 'You cannot reply privately to your own status'),
 
   // ------------------------------------------------------------- Phase 6, safety
   ACCOUNT_SUSPENDED: () =>
@@ -281,7 +332,7 @@ export interface SupabaseErrorLike {
   details?: string | null;
 }
 
-function messageCode(message: string | undefined): string | null {
+export function messageCode(message: string | undefined): string | null {
   if (!message) return null;
   const firstLine = message.split('\n')[0]?.trim() ?? '';
   if (RPC_MESSAGES[firstLine]) return firstLine;

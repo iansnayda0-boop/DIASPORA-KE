@@ -31,7 +31,7 @@ function unsubscribeFromNotifications(userId: string, listener: () => void): voi
   }
 }
 
-function subscribeToNotifications(userId: string, listener: () => void): () => void {
+export function subscribeToNotifications(userId: string, listener: () => void): () => void {
   if (!isSupabaseConfigured) return () => undefined;
 
   let shared = realtimeByUser.get(userId);

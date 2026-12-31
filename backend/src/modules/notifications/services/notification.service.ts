@@ -12,6 +12,7 @@ import type {
   NotificationPreferencesView,
   NotificationRow,
   NotificationView,
+  UnreadCountsView,
   UnreadCountView,
 } from '../notification.types.js';
 import type { NotificationListQuery } from '../notification.validation.js';
@@ -64,6 +65,16 @@ export async function listNotifications(
 export async function getUnreadCount(viewer: AuthenticatedUser): Promise<UnreadCountView> {
   const client = createUserClient(viewer.accessToken);
   return { unreadCount: await repository.unreadCount(client, viewer.id) };
+}
+
+export async function getUnreadCounts(viewer: AuthenticatedUser): Promise<UnreadCountsView> {
+  const client = createUserClient(viewer.accessToken);
+  const result = await repository.unreadCountsByType(client, viewer.id);
+  return {
+    unreadCount: result.total,
+    byCategory: result.byCategory,
+    byType: result.byType,
+  };
 }
 
 export async function getNotification(

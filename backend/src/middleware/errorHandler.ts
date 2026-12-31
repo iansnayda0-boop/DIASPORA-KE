@@ -24,6 +24,22 @@ export function errorHandler(
     return;
   }
 
+  // Body-parser rejects a body that is larger than the route limit.
+  if (
+    err &&
+    typeof err === 'object' &&
+    ((err as { type?: string }).type === 'entity.too.large' ||
+      (err as { status?: number }).status === 413)
+  ) {
+    const body: ApiErrorBody = {
+      success: false,
+      message: 'The video file is larger than 50 MB. Choose a shorter video.',
+      code: 'PAYLOAD_TOO_LARGE',
+    };
+    res.status(413).json(body);
+    return;
+  }
+
   // Body-parser sends SyntaxError for bad JSON.
   if (err instanceof SyntaxError && 'body' in err) {
     const body: ApiErrorBody = {

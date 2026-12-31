@@ -25,6 +25,11 @@ export const unreadCount = asyncHandler(async (request: Request, response: Respo
   response.json(success(count, 'Unread count retrieved'));
 });
 
+export const unreadCounts = asyncHandler(async (request: Request, response: Response) => {
+  const counts = await notificationService.getUnreadCounts(currentUser(request));
+  response.json(success(counts, 'Unread counts retrieved'));
+});
+
 export const getNotification = asyncHandler(async (request: Request, response: Response) => {
   const notification = await notificationService.getNotification(currentUser(request), idOf(request));
   response.json(success(notification, 'Notification retrieved'));

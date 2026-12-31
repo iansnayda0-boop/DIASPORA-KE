@@ -4,6 +4,7 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  CircleDot,
   CircleHelp,
   FileText,
   Flag,
@@ -30,7 +31,7 @@ import {
 } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ProfileAvatar from '../features/profiles/components/ProfileAvatar';
-import { getUnreadMessageCount } from '../features/messaging/services/messagingService';
+import { useNavigationBadges } from '../features/notifications/hooks/useNavigationBadges';
 import '../styles/navigation-menu.css';
 
 interface NavigationLinkProps {
@@ -40,9 +41,11 @@ interface NavigationLinkProps {
   onNavigate: () => void;
   end?: boolean;
   count?: number;
+  countLabel?: string;
 }
 
-function NavigationLink({ to, label, icon: Icon, onNavigate, end, count }: NavigationLinkProps) {
+function NavigationLink({ to, label, icon: Icon, onNavigate, end, count, countLabel }: NavigationLinkProps) {
+  const hasCount = count !== undefined && count > 0;
   return (
     <NavLink
       to={to}
@@ -51,14 +54,17 @@ function NavigationLink({ to, label, icon: Icon, onNavigate, end, count }: Navig
         `navigation-drawer-link${isActive ? ' is-active' : ''}`
       }
       onClick={onNavigate}
+      aria-label={hasCount ? `${label}, ${count} ${countLabel ?? 'unread'}` : undefined}
     >
-      <Icon size={18} aria-hidden="true" />
+      <span className="navigation-drawer-icon">
+        <Icon size={18} aria-hidden="true" />
+        {hasCount ? (
+          <span className="navigation-drawer-badge" aria-hidden="true">
+            {count > 99 ? '99+' : count}
+          </span>
+        ) : null}
+      </span>
       <span>{label}</span>
-      {count !== undefined && count > 0 && (
-        <span className="navigation-drawer-count" aria-label={`${count} unread messages`}>
-          {count > 99 ? '99+' : count}
-        </span>
-      )}
     </NavLink>
   );
 }
@@ -76,7 +82,7 @@ export default function NavigationMenu() {
   const { emailVerified, me, profile, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [unreadMessages, setUnreadMessages] = useState(0);
+  const { counts: badgeCounts } = useNavigationBadges();
   const location = useLocation();
   const navigate = useNavigate();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -86,32 +92,6 @@ export default function NavigationMenu() {
   const displayName = profile?.fullName ?? me?.profile.fullName ?? 'Member';
   const permissions = me?.user.permissions ?? [];
   const can = (permission: string) => permissions.includes(permission);
-
-  useEffect(() => {
-    if (!emailVerified) {
-      setUnreadMessages(0);
-      return;
-    }
-
-    const controller = new AbortController();
-    const refresh = () => {
-      getUnreadMessageCount(controller.signal)
-        .then(({ count }) => setUnreadMessages(count))
-        .catch((caught: unknown) => {
-          if (!controller.signal.aborted) {
-            console.error('[messaging] unread count could not be refreshed', caught);
-          }
-        });
-    };
-    refresh();
-    const interval = window.setInterval(refresh, 30_000);
-    window.addEventListener('diaspora:messages-updated', refresh);
-    return () => {
-      controller.abort();
-      window.clearInterval(interval);
-      window.removeEventListener('diaspora:messages-updated', refresh);
-    };
-  }, [emailVerified]);
 
   useEffect(() => {
     setOpen(false);
@@ -240,7 +220,7 @@ export default function NavigationMenu() {
             </div>
 
             <div className="navigation-drawer-scroll">
-              <Link to="/profile" className="navigation-user" onClick={closeMenu}>
+              <div className="navigation-user">
                 <ProfileAvatar url={profile?.avatarUrl ?? null} name={displayName} size="md" />
                 <span className="navigation-user-info">
                   <strong>{displayName}</strong>
@@ -252,7 +232,7 @@ export default function NavigationMenu() {
                     </span>
                   ) : null}
                 </span>
-              </Link>
+              </div>
 
               <nav aria-label="Member navigation">
                 <NavigationSection title="Personal space">
@@ -285,6 +265,8 @@ export default function NavigationMenu() {
                     label="My connections"
                     icon={UserPlus}
                     onNavigate={closeMenu}
+                    count={badgeCounts['/connections']}
+                    countLabel="unread connection updates"
                   />
                   <NavigationLink
                     to="/communities"
@@ -298,6 +280,8 @@ export default function NavigationMenu() {
                     label="My communities"
                     icon={UsersRound}
                     onNavigate={closeMenu}
+                    count={badgeCounts['/communities/me']}
+                    countLabel="unread community updates"
                   />
                   {emailVerified ? (
                     <NavigationLink
@@ -316,12 +300,16 @@ export default function NavigationMenu() {
                     icon={CalendarDays}
                     onNavigate={closeMenu}
                     end
+                    count={badgeCounts['/events']}
+                    countLabel="unread event updates"
                   />
                   <NavigationLink
                     to="/events/me"
                     label="My events"
                     icon={CalendarDays}
                     onNavigate={closeMenu}
+                    count={badgeCounts['/events/me']}
+                    countLabel="unread event updates"
                   />
                   <NavigationLink
                     to="/events/calendar"
@@ -346,13 +334,25 @@ export default function NavigationMenu() {
                     icon={MessageSquareText}
                     onNavigate={closeMenu}
                     end
-                    count={unreadMessages}
+                    count={badgeCounts['/messages']}
+                    countLabel="unread messages"
+                  />
+                  <NavigationLink
+                    to="/status"
+                    label="Status"
+                    icon={CircleDot}
+                    onNavigate={closeMenu}
+                    end
+                    count={badgeCounts['/status']}
+                    countLabel="unread status updates"
                   />
                   <NavigationLink
                     to="/notifications"
                     label="Notifications"
                     icon={Bell}
                     onNavigate={closeMenu}
+                    count={badgeCounts['/notifications']}
+                    countLabel="unread notifications"
                   />
                 </NavigationSection>
 
@@ -385,6 +385,8 @@ export default function NavigationMenu() {
                     label="My reports"
                     icon={Flag}
                     onNavigate={closeMenu}
+                    count={badgeCounts['/reports']}
+                    countLabel="unread report updates"
                   />
                   <NavigationLink
                     to="/blocked"

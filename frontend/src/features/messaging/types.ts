@@ -22,8 +22,10 @@ export interface ConversationSummary {
   lastMessagePreview: string | null;
   unreadCount: number;
   isArchived: boolean;
+  isFavourite: boolean;
   canSend: boolean;
   canAttach: boolean;
+  sendBlockedReason?: string | null;
 }
 
 export interface ConversationPage {
@@ -40,6 +42,12 @@ export interface MessageAttachmentView {
   url: string | null;
 }
 
+export interface MessageReactionView {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+
 export interface MessageView {
   id: string;
   senderId: string;
@@ -52,12 +60,19 @@ export interface MessageView {
   editedAt: string | null;
   isRead: boolean;
   attachments?: MessageAttachmentView[];
+  reactions?: MessageReactionView[];
 }
 
 export interface MessagePage {
   items: MessageView[];
   hasMore: boolean;
   nextCursor: { before: string; beforeId: string } | null;
+  reactionLoadError: string | null;
+}
+
+export interface MessageReactionGroup {
+  messageId: string;
+  reactions: MessageReactionView[];
 }
 
 export interface MessageReadRow {
@@ -93,6 +108,7 @@ export interface VerifiedMemberPage {
   pagination: { page: number; limit: number; hasMore: boolean };
 }
 
+export const MESSAGE_REACTION_EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏', '😠'] as const;
 export const MESSAGE_MAX_LENGTH = 4000;
 export const ATTACHMENT_MAX_SIZE = 10 * 1024 * 1024;
 export const ATTACHMENT_ALLOWED_MIME = [

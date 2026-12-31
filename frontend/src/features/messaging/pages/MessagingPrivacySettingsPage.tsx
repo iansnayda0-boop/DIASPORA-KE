@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Bell } from 'lucide-react';
 import Alert from '../../../components/feedback/Alert';
 import * as messagingService from '../services/messagingService';
 import type { MessagingPrivacyView } from '../types';
@@ -17,6 +18,9 @@ export default function MessagingPrivacySettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [browserPermission, setBrowserPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission));
 
   useEffect(() => {
     let active = true;
@@ -59,6 +63,15 @@ export default function MessagingPrivacySettingsPage() {
       setError(caught instanceof Error ? caught.message : 'Privacy settings could not be saved.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function enableBrowserNotifications() {
+    if (typeof Notification === 'undefined') return;
+    try {
+      setBrowserPermission(await Notification.requestPermission());
+    } catch {
+      setBrowserPermission(Notification.permission);
     }
   }
 
@@ -154,6 +167,33 @@ export default function MessagingPrivacySettingsPage() {
               />
               <span>Receive in-app notifications for new messages</span>
             </label>
+          </fieldset>
+
+          <fieldset className="messaging-settings-group">
+            <legend>Browser notifications</legend>
+            <p className="phase6-muted">
+              Browser notifications appear only when this tab is in the background and you allow
+              them here. The in-app notification setting above must also be on.
+            </p>
+            {browserPermission === 'unsupported' ? (
+              <p className="phase6-muted">This browser does not support notifications.</p>
+            ) : browserPermission === 'granted' ? (
+              <p className="msg-muted">Browser notifications are enabled.</p>
+            ) : browserPermission === 'denied' ? (
+              <p className="phase6-muted">
+                Notifications are blocked in your browser settings. Allow them for this site to
+                turn them on.
+              </p>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void enableBrowserNotifications()}
+              >
+                <Bell size={16} aria-hidden="true" />
+                Enable browser notifications
+              </button>
+            )}
           </fieldset>
 
           <button type="submit" className="btn btn-primary" disabled={saving}>

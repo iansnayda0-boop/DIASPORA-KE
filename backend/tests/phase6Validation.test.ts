@@ -4,8 +4,12 @@ import {
   addAttachmentSchema,
   messageIdParamsSchema,
   messageListQuerySchema,
+  messageReactionsQuerySchema,
   sendMessageSchema,
+  setArchiveSchema,
+  setFavouriteSchema,
   startConversationSchema,
+  toggleReactionSchema,
   verifiedMembersQuerySchema,
 } from '../src/modules/messaging/messaging.validation.js';
 import {
@@ -60,6 +64,24 @@ describe('Phase 6 messaging validation', () => {
     expect(addAttachmentSchema.safeParse({ ...attachment, storagePath: '../report.pdf' }).success).toBe(false);
     expect(addAttachmentSchema.safeParse({ ...attachment, mimeType: 'image/svg+xml' }).success).toBe(false);
     expect(addAttachmentSchema.safeParse({ ...attachment, fileSize: 10 * 1024 * 1024 + 1 }).success).toBe(false);
+  });
+
+  it('validates conversation flags and reaction emoji', () => {
+    expect(setFavouriteSchema.safeParse({ favourite: true }).success).toBe(true);
+    expect(setFavouriteSchema.safeParse({ favourite: 'yes' }).success).toBe(false);
+    expect(setArchiveSchema.safeParse({ archived: false }).success).toBe(true);
+    expect(toggleReactionSchema.safeParse({ emoji: '👍' }).success).toBe(true);
+    expect(toggleReactionSchema.safeParse({ emoji: '❤️' }).success).toBe(true);
+    expect(toggleReactionSchema.safeParse({ emoji: '😠' }).success).toBe(true);
+    expect(toggleReactionSchema.safeParse({ emoji: '🚀' }).success).toBe(false);
+  });
+
+  it('validates a bounded batch of message ids for reaction refresh', () => {
+    expect(messageReactionsQuerySchema.parse({ messageIds: `${UUID},${OTHER_UUID}` })).toEqual({
+      messageIds: [UUID, OTHER_UUID],
+    });
+    expect(messageReactionsQuerySchema.safeParse({ messageIds: 'not-a-uuid' }).success).toBe(false);
+    expect(messageReactionsQuerySchema.safeParse({ messageIds: '' }).success).toBe(false);
   });
 
   it('defaults paging and validates the cursor', () => {

@@ -1,7 +1,7 @@
 import type { ApiResponse, HealthData } from '../types/api';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5000/api';
+export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5000/api';
 
 export class ApiError extends Error {
   readonly code: string;

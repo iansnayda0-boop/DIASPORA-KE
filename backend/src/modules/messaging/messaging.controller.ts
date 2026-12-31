@@ -6,6 +6,7 @@ import * as messagingService from './messaging.service.js';
 import type {
   ConversationListQuery,
   MessageListQuery,
+  MessageReactionsQuery,
   SendMessageInput,
   StartConversationInput,
   AddAttachmentInput,
@@ -57,6 +58,15 @@ export const listMessages = asyncHandler(async (request: Request, response: Resp
   response.json(success(page, 'Messages retrieved successfully'));
 });
 
+export const getMessageReactions = asyncHandler(async (request: Request, response: Response) => {
+  const query = queryOf<MessageReactionsQuery>(request);
+  const reactions = await messagingService.getMessageReactions(
+    currentUser(request),
+    query.messageIds,
+  );
+  response.json(success(reactions, 'Message reactions retrieved'));
+});
+
 export const sendMessage = asyncHandler(async (request: Request, response: Response) => {
   const input = request.body as SendMessageInput;
   const message = await messagingService.sendMessage(
@@ -64,6 +74,7 @@ export const sendMessage = asyncHandler(async (request: Request, response: Respo
     idOf(request),
     input.content,
     input.replyToMessageId,
+    input.clientMessageId,
   );
   response.status(201).json(success(message, 'Message sent'));
 });
@@ -104,6 +115,7 @@ export const addAttachment = asyncHandler(async (request: Request, response: Res
     input.fileSize,
     input.caption,
     input.replyToMessageId,
+    input.clientMessageId,
   );
   response.status(201).json(success(attachment, 'Attachment sent'));
 });
@@ -156,4 +168,35 @@ export const discoverVerifiedMembers = asyncHandler(async (request: Request, res
 export const getUnreadMessageCount = asyncHandler(async (request: Request, response: Response) => {
   const count = await messagingService.getUnreadMessageCount(currentUser(request));
   response.json(success({ count }, 'Unread message count retrieved'));
+});
+
+export const setConversationFavourite = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as { favourite: boolean };
+  const result = await messagingService.setConversationFavourite(
+    currentUser(request),
+    idOf(request),
+    input.favourite,
+  );
+  response.json(success(result, 'Favourite setting updated'));
+});
+
+export const setConversationArchived = asyncHandler(async (request: Request, response: Response) => {
+  const input = request.body as { archived: boolean };
+  const result = await messagingService.setConversationArchived(
+    currentUser(request),
+    idOf(request),
+    input.archived,
+  );
+  response.json(success(result, 'Archive setting updated'));
+});
+
+export const toggleMessageReaction = asyncHandler(async (request: Request, response: Response) => {
+  const { messageId } = request.params as { messageId: string };
+  const input = request.body as { emoji: string };
+  const reactions = await messagingService.toggleMessageReaction(
+    currentUser(request),
+    messageId,
+    input.emoji,
+  );
+  response.json(success(reactions, 'Reaction updated'));
 });

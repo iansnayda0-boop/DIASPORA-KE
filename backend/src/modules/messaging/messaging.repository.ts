@@ -8,6 +8,7 @@ import type {
   MessageListRow,
   MessageAttachmentRow,
   MessageReadRecord,
+  MessageReactionRow,
 } from './messaging.types.js';
 
 const NOT_READY =
@@ -17,6 +18,39 @@ export function messagingError(
   error: { code?: string; message?: string; details?: string | null } | null,
   fallbackMessage = 'The messaging request could not be completed',
 ): AppError {
+  if (error?.code === 'PGRST202') {
+    return new AppError(
+      503,
+      'MESSAGING_RPC_UNRESOLVED',
+      'The messaging API could not resolve a database function. Verify its name, arguments, and exposed schema, then refresh the schema cache.',
+    );
+  }
+  if (error?.code === 'PGRST204' || error?.code === '42703') {
+    return new AppError(
+      503,
+      'MESSAGING_SCHEMA_OUTDATED',
+      'The messaging database is missing a field required by this feature. Apply the latest messaging migration.',
+    );
+  }
+  if (error?.code === 'PGRST205' || error?.code === '42P01') {
+    return new AppError(
+      503,
+      'MESSAGING_SCHEMA_MISSING',
+      'A required messaging database table is unavailable. Verify the messaging migrations on this project.',
+    );
+  }
+  if (
+    error?.code === 'PGRST002' ||
+    error?.code === '08000' ||
+    error?.code === '08006' ||
+    /network|timeout|fetch failed|econnrefused|enotfound/i.test(error?.message ?? '')
+  ) {
+    return new AppError(
+      503,
+      'MESSAGING_SERVICE_UNAVAILABLE',
+      'The messaging service cannot be reached right now. Check your connection and try again.',
+    );
+  }
   return mapPhaseError(
     error,
     NOT_READY,
@@ -77,11 +111,17 @@ export function sendMessageRpc(
   conversationId: string,
   content: string,
   replyTo?: string | null,
+  clientMessageId?: string | null,
 ): Promise<MessageRow> {
   return callRpc<MessageRow>(
     client,
     'send_message',
-    { p_conversation: conversationId, p_content: content, p_reply_to: replyTo ?? null },
+    {
+      p_conversation: conversationId,
+      p_content: content,
+      p_reply_to: replyTo ?? null,
+      p_client_message_id: clientMessageId ?? null,
+    },
     'The message could not be sent',
   );
 }
@@ -164,6 +204,7 @@ export function sendMessageAttachmentRpc(
   fileSize: number,
   caption?: string | null,
   replyToMessageId?: string | null,
+  clientMessageId?: string | null,
 ): Promise<MessageRow> {
   return callRpc(
     client,
@@ -176,6 +217,7 @@ export function sendMessageAttachmentRpc(
       p_file_size: fileSize,
       p_caption: caption ?? null,
       p_reply_to: replyToMessageId ?? null,
+      p_client_message_id: clientMessageId ?? null,
     },
     'The attachment could not be sent',
   );
@@ -229,6 +271,58 @@ export async function signMessageAttachments(
     }
   }
   return signedUrls;
+}
+
+export function setConversationFavouriteRpc(
+  client: SupabaseClient,
+  conversationId: string,
+  favourite: boolean,
+): Promise<boolean> {
+  return callRpc<boolean>(
+    client,
+    'set_conversation_favourite',
+    { p_conversation: conversationId, p_favourite: favourite },
+    'The favourite setting could not be updated',
+  );
+}
+
+export function setConversationArchivedRpc(
+  client: SupabaseClient,
+  conversationId: string,
+  archived: boolean,
+): Promise<boolean> {
+  return callRpc<boolean>(
+    client,
+    'set_conversation_archived',
+    { p_conversation: conversationId, p_archived: archived },
+    'The archive setting could not be updated',
+  );
+}
+
+export function toggleMessageReactionRpc(
+  client: SupabaseClient,
+  messageId: string,
+  emoji: string,
+): Promise<MessageReactionRow[]> {
+  return callRpc<MessageReactionRow[]>(
+    client,
+    'toggle_message_reaction',
+    { p_message: messageId, p_emoji: emoji },
+    'The reaction could not be updated',
+  );
+}
+
+export async function listMessageReactions(
+  client: SupabaseClient,
+  messageIds: string[],
+): Promise<MessageReactionRow[]> {
+  if (messageIds.length === 0) return [];
+  const { data, error } = await client
+    .from('message_reactions')
+    .select('id, message_id, user_id, emoji, created_at')
+    .in('message_id', messageIds);
+  if (error) throw messagingError(error, 'Message reactions could not be loaded');
+  return (data ?? []) as MessageReactionRow[];
 }
 
 export function getMessageReadsRpc(

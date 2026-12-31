@@ -12,6 +12,8 @@ import type {
   MessagePage,
   MessageView,
   MessageAttachmentView,
+  MessageReactionGroup,
+  MessageReactionView,
   MessagingPrivacyView,
   VerifiedMemberDiscovery,
   VerifiedMemberPage,
@@ -25,6 +27,43 @@ import type {
 import { hasValidAttachmentSignature } from './attachmentSignature.js';
 
 const DEFAULT_NAME = 'Diaspora member';
+
+function aggregateReactions(
+  rows: { user_id: string; emoji: string }[],
+  viewerId: string,
+): MessageReactionView[] {
+  const byEmoji = new Map<string, MessageReactionView>();
+  for (const row of rows) {
+    const current = byEmoji.get(row.emoji);
+    if (current) {
+      current.count += 1;
+      current.mine = current.mine || row.user_id === viewerId;
+    } else {
+      byEmoji.set(row.emoji, {
+        emoji: row.emoji,
+        count: 1,
+        mine: row.user_id === viewerId,
+      });
+    }
+  }
+  return [...byEmoji.values()];
+}
+
+export async function loadReactionRowsSafely(
+  loadRows: () => Promise<Awaited<ReturnType<typeof repository.listMessageReactions>>>,
+): Promise<{
+  rows: Awaited<ReturnType<typeof repository.listMessageReactions>>;
+  error: string | null;
+}> {
+  try {
+    return { rows: await loadRows(), error: null };
+  } catch (caught) {
+    console.error('[messaging] message reactions could not be loaded', {
+      code: caught instanceof AppError ? caught.code : 'UNKNOWN',
+    });
+    return { rows: [], error: 'Message reactions could not be loaded.' };
+  }
+}
 
 async function personOf(
   client: ReturnType<typeof createUserClient>,
@@ -55,8 +94,10 @@ function toSummary(row: ConversationListRow, participant: ConversationSummary['p
     lastMessagePreview: row.last_message_preview,
     unreadCount: Number(row.unread_count ?? 0),
     isArchived: row.is_archived,
+    isFavourite: row.is_favourite ?? false,
     canSend: row.can_send,
     canAttach: row.can_attach,
+    sendBlockedReason: row.send_blocked_reason ?? null,
   };
 }
 
@@ -145,6 +186,10 @@ export async function listMessages(
     repository.listMessageAttachments(client, messageIds),
     repository.listMessageReadRecords(client, messageIds),
   ]);
+  const reactionResult = await loadReactionRowsSafely(
+    () => repository.listMessageReactions(client, messageIds),
+  );
+  const reactionRows = reactionResult.rows;
   const signedUrls = await repository.signMessageAttachments(
     client,
     attachments.map((attachment) => attachment.storage_path),
@@ -167,6 +212,12 @@ export async function listMessages(
       .filter((record) => record.user_id !== viewer.id)
       .map((record) => record.message_id),
   );
+  const reactionsByMessage = new Map<string, { user_id: string; emoji: string }[]>();
+  for (const row of reactionRows) {
+    const current = reactionsByMessage.get(row.message_id) ?? [];
+    current.push({ user_id: row.user_id, emoji: row.emoji });
+    reactionsByMessage.set(row.message_id, current);
+  }
 
   const items: MessageView[] = page.map((row) => ({
     id: row.id,
@@ -180,6 +231,7 @@ export async function listMessages(
     editedAt: row.edited_at,
     isRead: row.sender_id === viewer.id && readByMessage.has(row.id),
     attachments: attachmentsByMessage.get(row.id) ?? [],
+    reactions: aggregateReactions(reactionsByMessage.get(row.id) ?? [], viewer.id),
   }));
 
   const oldest = page[page.length - 1];
@@ -187,7 +239,28 @@ export async function listMessages(
     items,
     hasMore,
     nextCursor: oldest ? { before: oldest.created_at, beforeId: oldest.id } : null,
+    reactionLoadError: reactionResult.error,
   };
+}
+
+export async function getMessageReactions(
+  viewer: AuthenticatedUser,
+  messageIds: string[],
+): Promise<MessageReactionGroup[]> {
+  const client = createUserClient(viewer.accessToken);
+  const uniqueIds = [...new Set(messageIds)];
+  if (uniqueIds.length === 0) return [];
+  const rows = await repository.listMessageReactions(client, uniqueIds);
+  const rowsByMessage = new Map<string, { user_id: string; emoji: string }[]>();
+  for (const row of rows) {
+    const current = rowsByMessage.get(row.message_id) ?? [];
+    current.push({ user_id: row.user_id, emoji: row.emoji });
+    rowsByMessage.set(row.message_id, current);
+  }
+  return uniqueIds.map((messageId) => ({
+    messageId,
+    reactions: aggregateReactions(rowsByMessage.get(messageId) ?? [], viewer.id),
+  }));
 }
 
 export async function sendMessage(
@@ -195,6 +268,7 @@ export async function sendMessage(
   conversationId: string,
   content: string,
   replyToMessageId?: string,
+  clientMessageId?: string,
 ): Promise<MessageView> {
   const client = createUserClient(viewer.accessToken);
   const row = await repository.sendMessageRpc(
@@ -202,6 +276,7 @@ export async function sendMessage(
     conversationId,
     content.trim(),
     replyToMessageId,
+    clientMessageId,
   );
   await triggerMessageReceived({
     messageId: row.id,
@@ -280,6 +355,7 @@ export async function addMessageAttachment(
   fileSize: number,
   caption?: string,
   replyToMessageId?: string,
+  clientMessageId?: string,
 ): Promise<MessageView> {
   const pathParts = storagePath.split('/');
   const objectId = pathParts[2] ?? '';
@@ -319,6 +395,7 @@ export async function addMessageAttachment(
     fileSize,
     caption,
     replyToMessageId,
+    clientMessageId,
   );
   await triggerMessageReceived({
     messageId: row.id,
@@ -349,6 +426,44 @@ export async function addMessageAttachment(
       url: signedUrls.get(attachment.storage_path) ?? null,
     })),
   };
+}
+
+export async function setConversationFavourite(
+  viewer: AuthenticatedUser,
+  conversationId: string,
+  favourite: boolean,
+): Promise<{ isFavourite: boolean }> {
+  const client = createUserClient(viewer.accessToken);
+  const result = await repository.setConversationFavouriteRpc(
+    client,
+    conversationId,
+    favourite,
+  );
+  return { isFavourite: Boolean(result) };
+}
+
+export async function setConversationArchived(
+  viewer: AuthenticatedUser,
+  conversationId: string,
+  archived: boolean,
+): Promise<{ isArchived: boolean }> {
+  const client = createUserClient(viewer.accessToken);
+  const result = await repository.setConversationArchivedRpc(
+    client,
+    conversationId,
+    archived,
+  );
+  return { isArchived: Boolean(result) };
+}
+
+export async function toggleMessageReaction(
+  viewer: AuthenticatedUser,
+  messageId: string,
+  emoji: string,
+): Promise<MessageReactionView[]> {
+  const client = createUserClient(viewer.accessToken);
+  const rows = await repository.toggleMessageReactionRpc(client, messageId, emoji);
+  return aggregateReactions(rows, viewer.id);
 }
 
 export async function getMessageReads(

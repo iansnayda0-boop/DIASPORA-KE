@@ -15,6 +15,7 @@ import {
   markRead,
   markUnread,
   unreadCount,
+  unreadCounts,
 } from './controllers/notification.controller.js';
 import {
   getPreferences,
@@ -30,6 +31,7 @@ notificationRouter.use(authenticate());
 
 notificationRouter.get('/', validateQuery(notificationListQuerySchema), listNotifications);
 notificationRouter.get('/unread-count', unreadCount);
+notificationRouter.get('/unread-counts', unreadCounts);
 notificationRouter.patch('/read-all', markAllRead);
 notificationRouter.delete('/clear', clearAll);
 notificationRouter.get('/:id', validateParams(notificationIdSchema), getNotification);

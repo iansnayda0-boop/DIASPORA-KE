@@ -5,6 +5,7 @@ import {
   ATTACHMENT_MAX_SIZE,
   MESSAGE_MAX_LENGTH,
   MESSAGE_PAGE_SIZE,
+  MESSAGE_REACTION_EMOJI,
 } from './messaging.types.js';
 
 export const startConversationSchema = z
@@ -28,6 +29,30 @@ export const messageIdParamsSchema = z.object({
   messageId: z.uuid('The message id is not valid'),
 });
 
+export const setFavouriteSchema = z
+  .object({
+    favourite: z.boolean(),
+  })
+  .strict();
+
+export type SetFavouriteInput = z.infer<typeof setFavouriteSchema>;
+
+export const setArchiveSchema = z
+  .object({
+    archived: z.boolean(),
+  })
+  .strict();
+
+export type SetArchiveInput = z.infer<typeof setArchiveSchema>;
+
+export const toggleReactionSchema = z
+  .object({
+    emoji: z.enum(MESSAGE_REACTION_EMOJI),
+  })
+  .strict();
+
+export type ToggleReactionInput = z.infer<typeof toggleReactionSchema>;
+
 export const sendMessageSchema = z
   .object({
     content: z
@@ -36,6 +61,7 @@ export const sendMessageSchema = z
       .min(1, 'Write a message before you send')
       .max(MESSAGE_MAX_LENGTH, `A message can hold at most ${MESSAGE_MAX_LENGTH} characters`),
     replyToMessageId: z.uuid().optional(),
+    clientMessageId: z.uuid().optional(),
   })
   .strict();
 
@@ -55,6 +81,19 @@ export const messageListQuerySchema = z.object({
 });
 
 export type MessageListQuery = z.infer<typeof messageListQuerySchema>;
+
+export const messageReactionsQuerySchema = z.object({
+  messageIds: z.string().min(1).max(1900).transform((value, context) => {
+    const ids = value.split(',').map((id) => id.trim()).filter(Boolean);
+    if (ids.length === 0 || ids.length > 50) {
+      context.addIssue({ code: 'custom', message: 'Choose between 1 and 50 messages' });
+      return [];
+    }
+    return ids;
+  }).pipe(z.array(z.uuid()).min(1).max(50)),
+});
+
+export type MessageReactionsQuery = z.infer<typeof messageReactionsQuerySchema>;
 
 export const verifiedMembersQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
@@ -103,6 +142,7 @@ export const addAttachmentSchema = z
     fileSize: z.number().int().min(1).max(ATTACHMENT_MAX_SIZE),
     caption: z.string().trim().max(500).optional(),
     replyToMessageId: z.uuid().optional(),
+    clientMessageId: z.uuid().optional(),
   })
   .strict();
 

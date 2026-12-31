@@ -410,3 +410,48 @@ Phase 4 database: `database/migrations/0008` to `0012`, `database/seeds/0002_com
 - **NOT READY FOR PHASE 8**: migration `0030` has not been applied; live
   two-user RLS, integration journey, Resend delivery and responsive browser
   checks were not run. See `docs/PHASE_7/PHASE_7_COMPLETION_REPORT.md`.
+
+## Messaging interface redesign
+
+- Rebuilt the messaging page as a rail, conversation sidebar and main chat
+  panel with responsive mobile navigation.
+- Added favourite and archive controls, message reactions, verified-member
+  search, conversation search, filters, new-conversation dialog, emoji picker,
+  welcome screen and browser notification opt-in.
+- Added migration `0049_messaging_interface_upgrade.sql`. **Not applied yet.**
+- Backend type check, frontend type check, frontend build, backend tests
+  (253) and frontend tests (50) pass.
+- Live two-account, realtime RLS and browser visual checks were not run.
+  See `docs/messaging/MESSAGING_INTERFACE_IMPLEMENTATION_REPORT.md`.
+
+## Status updates repair
+
+- Live check found migration `0050` was never applied: all status tables/RPCs
+  return PostgREST `404`, and the `diaspora-status-media` bucket was missing.
+- Created the private `diaspora-status-media` bucket on the live project and
+  verified it by read-back.
+- Added corrective migration `0051_status_visibility_and_schema_cache_fix.sql`:
+  fixes `EXCEPT_SELECTED` visibility in `status_can_view()` and reloads the
+  PostgREST schema cache.
+- Added accurate status error classification, a readiness endpoint
+  (`GET /api/statuses/readiness`) and a real Try Again flow; improved upload
+  error messages.
+- Type checks and status backend tests (17) pass. Migrations 0050 and 0051
+  still need to be run in the Supabase SQL Editor. See
+  `docs/reports/STATUS_UPDATES_REPAIR_REPORT.md`.
+
+## Messaging delivery, permissions and realtime repair
+
+- Live probe found migration `0049` was never applied: `conversation_members.is_favourite` and the favourite/archive/reaction RPCs are missing; `message_reactions` still has the 0040 `reaction` column and no `emoji` column. This explains the reaction load error and missing reaction realtime.
+- Found one genuine block between two live accounts; that conversation correctly cannot send. Frontend showed a generic message for every `canSend = false`, so users could not tell a block from a privacy setting.
+- Added migration `0053_messaging_delivery_permissions_realtime_repair.sql`: restores recipient privacy choices (removes 0045 force triggers), returns a `send_blocked_reason`, adds idempotent sends through `client_message_id`, returns the reason from conversation RPCs, and ensures realtime publication tables.
+- Updated backend messaging types/repository/validation/controller/service and error messages; updated frontend conversation panel (separate message retry, accurate permission notices, realtime retry with backoff, retry-safe send key), messaging context realtime retry, and reaction emoji list.
+- Backend/frontend type checks pass; focused backend messaging tests pass (57). Migrations `0049`, `0052` and `0053` still need to be run in the Supabase SQL Editor. Live two-account tests were not run. See `docs/messaging/MESSAGING_REPAIR_REPORT.md`.
+
+## Navigation positioned at the top-left corner
+
+- Moved the signed-in primary navigation trigger to the extreme top-left of the viewport. It is now fixed at `top: 0; left: 0`, matches the header height, uses the dark green navigation theme, and stays flush on all authenticated routes.
+- The signed-in header now spans the full width and reserves the trigger width so the brand, notification bell and profile never overlap the button.
+- The navigation drawer already opened from the left edge with full viewport height; mobile behaviour (scroll lock, route-close, focus trap, Escape close) is unchanged.
+- The change is reversible: remove `data-navigation-placement="corner"` from the header in `DashboardLayout.tsx` to restore the original inline button.
+- Frontend type check and production build pass. Browser visual checks at the requested sizes were not run because no browser is available in this environment.

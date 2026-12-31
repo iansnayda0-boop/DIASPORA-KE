@@ -12,7 +12,15 @@ export function createApp(): Application {
     cors({
       origin: config.frontendUrl,
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Trim-Start', 'X-Trim-End'],
+      exposedHeaders: [
+        'Content-Disposition',
+        'X-Video-Duration',
+        'X-Video-Width',
+        'X-Video-Height',
+        'X-Has-Audio',
+        'X-Source-Video-Codec',
+      ],
       maxAge: 600,
     }),
   );

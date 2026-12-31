@@ -310,6 +310,28 @@ export function messageReceived(actorName: string, conversationId: string): Noti
   };
 }
 
+export function statusReaction(actorName: string): NotificationContent {
+  const name = clean(actorName, 100) || DEFAULT_DISPLAY_NAME;
+  return {
+    category: 'MESSAGING',
+    type: 'STATUS_REACTION',
+    title: 'New reaction to your status',
+    body: `${name} reacted to your status. Open Status to see your updates.`,
+    linkPath: '/status',
+  };
+}
+
+export function statusReply(actorName: string, conversationId: string): NotificationContent {
+  const name = clean(actorName, 100) || DEFAULT_DISPLAY_NAME;
+  return {
+    category: 'MESSAGING',
+    type: 'STATUS_REPLY',
+    title: 'New reply to your status',
+    body: `${name} replied privately to your status. Open the conversation to read it.`,
+    linkPath: `/messages/${encodeURIComponent(conversationId)}`,
+  };
+}
+
 // --------------------------------------------------------------- moderation
 
 export function reportStatusUpdated(status: string): NotificationContent {
