@@ -17,19 +17,31 @@ const NOT_READY =
 export function messagingError(
   error: { code?: string; message?: string; details?: string | null } | null,
   fallbackMessage = 'The messaging request could not be completed',
+  functionName?: string,
 ): AppError {
-  if (error?.code === 'PGRST202') {
+  if (error) {
+    // Record the real PostgREST/PostgreSQL failure on the server. The message
+    // below never returns raw database text to ordinary users.
+    console.error('[messaging] database request failed', {
+      function: functionName ?? null,
+      code: error.code ?? null,
+      message: error.message ?? null,
+      details: error.details ?? null,
+    });
+  }
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    const target = functionName ? `database function ${functionName}` : 'a database function';
     return new AppError(
       503,
       'MESSAGING_RPC_UNRESOLVED',
-      'The messaging API could not resolve a database function. Verify its name, arguments, and exposed schema, then refresh the schema cache.',
+      `The messaging API could not resolve ${target}. Apply migration 0057, refresh the Supabase schema cache, then retry.`,
     );
   }
   if (error?.code === 'PGRST204' || error?.code === '42703') {
     return new AppError(
       503,
       'MESSAGING_SCHEMA_OUTDATED',
-      'The messaging database is missing a field required by this feature. Apply the latest messaging migration.',
+      'The messaging database is missing a field required by this feature. Apply migration 0057, then retry.',
     );
   }
   if (error?.code === 'PGRST205' || error?.code === '42P01') {
@@ -65,7 +77,7 @@ async function callRpc<T>(
   fallbackMessage: string,
 ): Promise<T> {
   const { data, error } = await client.rpc(fn, args);
-  if (error) throw messagingError(error, fallbackMessage);
+  if (error) throw messagingError(error, fallbackMessage, fn);
   return data as T;
 }
 
@@ -317,12 +329,12 @@ export async function listMessageReactions(
   messageIds: string[],
 ): Promise<MessageReactionRow[]> {
   if (messageIds.length === 0) return [];
-  const { data, error } = await client
-    .from('message_reactions')
-    .select('id, message_id, user_id, emoji, created_at')
-    .in('message_id', messageIds);
-  if (error) throw messagingError(error, 'Message reactions could not be loaded');
-  return (data ?? []) as MessageReactionRow[];
+  return callRpc<MessageReactionRow[]>(
+    client,
+    'get_message_reactions',
+    { p_message_ids: [...new Set(messageIds)] },
+    'Message reactions could not be loaded',
+  );
 }
 
 export function getMessageReadsRpc(

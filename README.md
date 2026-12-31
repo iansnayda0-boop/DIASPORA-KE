@@ -188,7 +188,43 @@ Backend (`backend/.env`, secret values):
 | `RESEND_API_KEY`            | Server-only Resend key (Phase 7)                   |
 
 Supabase renamed these keys: the anon key is now the "publishable" key (`sb_publishable_...`) and
-the service role key is the "secret" key (`sb_secret_...`). The variable names above did not change.
+the service role key is the "secret" key (`sb_secret_...`). The frontend accepts either
+`VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`. Never use a secret key in a `VITE_*`
+variable.
+
+## GitHub Pages deployment
+
+The GitHub Pages workflow builds only the frontend. The Express backend is a separate Node.js
+service and must be hosted on a Node-capable host (for example Render, Railway or Fly.io). GitHub
+Pages cannot run the backend.
+
+Add these repository variables in GitHub: **Settings -> Secrets and variables -> Actions -> New
+repository variable**. The Supabase URL and publishable/anon key are public browser configuration;
+never put a service-role/secret key in a `VITE_*` variable:
+
+| Variable | Value |
+| ------ | ----- |
+| `VITE_SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | Public publishable/anon key (or set `VITE_SUPABASE_PUBLISHABLE_KEY` instead) |
+| `VITE_API_URL` | Public backend URL ending in `/api`, for example `https://your-api.example.com/api` |
+
+The workflow injects these secrets into the build, runs the frontend tests, and stops the
+deployment if any required value is missing or if `VITE_API_URL` points to localhost. The frontend
+build also validates the same values in `frontend/vite.config.ts`.
+
+The hosted backend must have its own environment: `NODE_ENV=production`, `SUPABASE_URL`,
+`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `FRONTEND_URL` set to the GitHub Pages
+origin (`https://<owner>.github.io`, with no path). For email links also set `APP_BASE_URL` to
+`https://<owner>.github.io/DIASPORA-KE/`.
+
+In Supabase: **Authentication -> URL Configuration** must allow the deployed callback and reset
+URLs:
+
+- Site URL: `https://<owner>.github.io/DIASPORA-KE/`
+- Redirect URLs: `https://<owner>.github.io/DIASPORA-KE/auth/callback` and
+  `https://<owner>.github.io/DIASPORA-KE/reset-password`
+
+Full deployment checklist: `docs/deployment/BACKEND_CONNECTIVITY_REPORT.md`.
 
 ## API
 

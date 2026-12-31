@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: diaspora-ke-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build -w backend
+    startCommand: npm run start -w backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        value: https://iansnayda0-boop.github.io
+      - key: APP_BASE_URL
+        value: https://iansnayda0-boop.github.io/DIASPORA-KE/
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

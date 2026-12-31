@@ -1,5 +1,6 @@
 import { ApiError, apiRequest } from '../../../services/api';
-import { isSupabaseConfigured, requireSupabase, supabase } from '../../../services/supabase';
+import { supabaseConfig } from '../../../services/config';
+import { isSupabaseConfigured, requireSupabase, supabase, supabaseUrl } from '../../../services/supabase';
 import {
   STATUS_MEDIA_BUCKET,
   type CreateStatusInput,
@@ -14,8 +15,6 @@ import {
   type StatusVisibility,
 } from '../types';
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
 
 export function getStatusFeed(signal?: AbortSignal): Promise<StatusFeed> {
   return apiRequest<StatusFeed>('/statuses', { auth: true, signal });
@@ -195,7 +194,7 @@ export async function uploadStatusMedia(
   if (!token) throw new Error('Your session has ended. Log in and try again.');
 
   const encodedPath = path.split('/').map(encodeURIComponent).join('/');
-  const url = `${SUPABASE_URL}/storage/v1/object/${STATUS_MEDIA_BUCKET}/${encodedPath}`;
+  const url = `${supabaseUrl}/storage/v1/object/${STATUS_MEDIA_BUCKET}/${encodedPath}`;
 
   await new Promise<void>((resolve, reject) => {
     let settled = false;
@@ -228,7 +227,7 @@ export async function uploadStatusMedia(
 
     xhr.open('POST', url, true);
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
+    xhr.setRequestHeader('apikey', supabaseConfig.key);
     xhr.setRequestHeader('Content-Type', file.type);
     xhr.setRequestHeader('x-upsert', 'false');
     xhr.setRequestHeader('cache-control', '3600');

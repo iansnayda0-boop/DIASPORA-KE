@@ -650,6 +650,7 @@ export default function ConversationPanel({ conversationId: id }: Props) {
       setMessages((current) =>
         current.map((item) => (item.id === message.id ? { ...item, reactions } : item)),
       );
+      setReactionLoadError(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The reaction could not be updated.');
     }

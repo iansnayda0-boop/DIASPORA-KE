@@ -51,4 +51,14 @@ describe('not-found response', () => {
       code: 'ROUTE_NOT_FOUND',
     });
   });
+
+  it('allows the deployed GitHub Pages origin through CORS', async () => {
+    const response = await fetch(`${baseUrl}/api/missing`, {
+      headers: { Origin: 'https://iansnayda0-boop.github.io' },
+    });
+
+    expect(response.headers.get('access-control-allow-origin')).toBe(
+      'https://iansnayda0-boop.github.io',
+    );
+  });
 });

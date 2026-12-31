@@ -155,6 +155,21 @@
   border-radius: var(--radius-sm);
 }
 
+.status-warn {
+  color: #92400e;
+  background: #fef3c7;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+}
+
+.status-bad {
+  color: var(--danger);
+}
+
+.connection-card .btn {
+  margin-top: 0.75rem;
+}
+
 @media (max-width: 900px) {
   .hero-inner,
   .steps,
