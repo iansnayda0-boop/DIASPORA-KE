@@ -15,8 +15,8 @@ coverage/
 # Environment files (keep example templates tracked)
 .env
 .env.*
-!.env.example
-!.env.*.example
+.env.example
+.env.*.example
 
 # Local credentials and private keys
 credentials.json
@@ -49,3 +49,6 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+.agent
+.freebuff
+docs
